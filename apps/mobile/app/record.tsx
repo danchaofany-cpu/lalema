@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { analyzePhoto } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
@@ -39,6 +40,8 @@ export default function RecordScreen() {
   const [photoLocalUri, setPhotoLocalUri] = useState<string | null>(null);
   const [photoRetention, setPhotoRetention] = useState<PhotoRetention>("no_upload");
   const [isSaving, setIsSaving] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisExplanation, setAnalysisExplanation] = useState("");
   const [photoError, setPhotoError] = useState("");
 
   const toggleHabit = (habit: HabitTag) => {
@@ -121,11 +124,32 @@ export default function RecordScreen() {
     router.replace("/");
   };
 
+  const runMockAnalysis = async () => {
+    if (!photoLocalUri) {
+      setPhotoError("请先拍照或选择一张照片。");
+      return;
+    }
+
+    setPhotoError("");
+    setIsAnalyzing(true);
+
+    try {
+      const result = await analyzePhoto({ photoLocalUri });
+      setBristolType(result.bristolType);
+      setColor(result.color);
+      setAnalysisExplanation(result.explanation);
+    } catch {
+      setPhotoError("Mock 识别服务暂不可用。请确认 API 已启动，并配置 EXPO_PUBLIC_API_BASE_URL。");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   return (
     <Screen>
       <View>
         <Text style={styles.title}>记录一次</Text>
-        <Text style={styles.subtitle}>可以手动记录，也可以先把照片保存在本机。AI 识别和上传会在下一阶段加入。</Text>
+        <Text style={styles.subtitle}>可以手动记录，也可以先把照片保存在本机。Mock 识别只用于开发调试。</Text>
       </View>
 
       <View style={styles.segment}>
@@ -145,7 +169,7 @@ export default function RecordScreen() {
               {privacyAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
             </View>
             <Text style={styles.privacyText}>
-              我理解照片当前只用于本机记录，不会上传。选择“保留到历史”时，照片会复制到 App 私有目录。
+              我理解照片当前只用于本机记录。点击 Mock 识别时只会发送本地 URI 做开发调试，不上传图片文件。
             </Text>
           </Pressable>
 
@@ -160,6 +184,12 @@ export default function RecordScreen() {
 
           {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
           {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.preview} /> : null}
+          {photoLocalUri ? (
+            <Pressable onPress={() => void runMockAnalysis()} style={styles.secondaryButton}>
+              <Text style={styles.secondaryText}>{isAnalyzing ? "识别中..." : "AI 初步识别（Mock）"}</Text>
+            </Pressable>
+          ) : null}
+          {analysisExplanation ? <Text style={styles.analysisBox}>{analysisExplanation}</Text> : null}
 
           <Text style={styles.label}>原图保留策略</Text>
           <View style={styles.grid}>
@@ -392,5 +422,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     borderRadius: 8,
     width: "100%",
+  },
+  analysisBox: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 8,
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 20,
+    padding: spacing.lg,
   },
 });

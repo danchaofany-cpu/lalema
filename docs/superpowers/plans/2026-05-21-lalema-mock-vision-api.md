@@ -30,3 +30,7 @@ Do not implement:
 - Authentication.
 - Cloud sync.
 
+Follow-up before deployment:
+
+- Add a production build path for `@lalema/shared` instead of relying on `tsx` to consume workspace TypeScript.
+- Replace the JSON mock request with real image upload, object storage, and explicit upload consent.
