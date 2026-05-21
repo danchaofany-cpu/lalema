@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "拉了吗",
+    "slug": "lalema",
+    "scheme": "lalema",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lalema.app"
+    },
+    "android": {
+      "package": "com.lalema.app"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
