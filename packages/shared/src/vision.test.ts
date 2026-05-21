@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { createMockVisionAnalysis } from "./vision";
+
+describe("vision domain helpers", () => {
+  it("creates a structured non-diagnostic mock analysis", () => {
+    const result = createMockVisionAnalysis({
+      recordId: "record_1",
+      photoLocalUri: "file:///photo.jpg",
+    });
+
+    expect(result.recordId).toBe("record_1");
+    expect(result.provider).toBe("mock-vision");
+    expect(result.bristolType).toBeGreaterThanOrEqual(1);
+    expect(result.bristolType).toBeLessThanOrEqual(7);
+    expect(result.confidence).toBeGreaterThan(0);
+    expect(result.explanation).toContain("AI 初步判断");
+    expect(result.explanation).not.toContain("诊断");
+    expect(result.warnings).toEqual([]);
+  });
+});
