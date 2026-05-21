@@ -46,6 +46,13 @@ export type CreateManualRecordInput = {
   habits: HabitTag[];
 };
 
+export type UpdateManualRecordInput = {
+  bristolType: BristolType;
+  color: string;
+  notes: string;
+  habits: HabitTag[];
+};
+
 export const BRISTOL_TYPES: Array<{ value: BristolType; label: string; tendency: StoolTendency }> = [
   { value: 1, label: "分离硬块", tendency: "偏干" },
   { value: 2, label: "块状", tendency: "偏干" },
@@ -87,5 +94,29 @@ export const createManualRecord = (input: CreateManualRecordInput): BowelRecord 
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+  };
+};
+
+export const updateManualRecord = (record: BowelRecord, input: UpdateManualRecordInput): BowelRecord => {
+  return {
+    ...record,
+    bristolType: input.bristolType,
+    color: input.color,
+    shape: getBristolLabel(input.bristolType),
+    tendency: summarizeTendency(input.bristolType),
+    notes: input.notes,
+    habits: input.habits,
+    userEdited: true,
+    updatedAt: new Date().toISOString(),
+  };
+};
+
+export const softDeleteRecord = (record: BowelRecord): BowelRecord => {
+  const now = new Date().toISOString();
+
+  return {
+    ...record,
+    updatedAt: now,
+    deletedAt: now,
   };
 };

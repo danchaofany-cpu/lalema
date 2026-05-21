@@ -3,7 +3,9 @@ import {
   BRISTOL_TYPES,
   createManualRecord,
   getBristolLabel,
+  softDeleteRecord,
   summarizeTendency,
+  updateManualRecord,
 } from "./records";
 
 describe("record domain helpers", () => {
@@ -34,5 +36,47 @@ describe("record domain helpers", () => {
     expect(record.photoRetention).toBe("no_upload");
     expect(record.userEdited).toBe(true);
     expect(record.aiExplanation).toBe("");
+  });
+
+  it("updates editable manual record fields", () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T10:00:00.000Z",
+      notes: "早餐后",
+      habits: ["饮水充足"],
+    });
+
+    const updated = updateManualRecord(record, {
+      bristolType: 2,
+      color: "深棕",
+      notes: "今天喝水少",
+      habits: ["饮水较少"],
+    });
+
+    expect(updated.id).toBe(record.id);
+    expect(updated.bristolType).toBe(2);
+    expect(updated.shape).toBe("块状");
+    expect(updated.tendency).toBe("偏干");
+    expect(updated.color).toBe("深棕");
+    expect(updated.notes).toBe("今天喝水少");
+    expect(updated.habits).toEqual(["饮水较少"]);
+    expect(updated.updatedAt >= record.updatedAt).toBe(true);
+  });
+
+  it("soft deletes a record", () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T10:00:00.000Z",
+      notes: "",
+      habits: [],
+    });
+
+    const deleted = softDeleteRecord(record);
+
+    expect(deleted.id).toBe(record.id);
+    expect(deleted.deletedAt).not.toBeNull();
+    expect(deleted.updatedAt).toBe(deleted.deletedAt);
   });
 });
