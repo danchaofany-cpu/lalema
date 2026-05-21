@@ -12,7 +12,8 @@
     "mobile": "npm --workspace apps/mobile run start",
     "mobile:ios": "npm --workspace apps/mobile run ios",
     "mobile:android": "npm --workspace apps/mobile run android",
-    "test": "npm --workspace packages/shared run test",
+    "api": "npm --workspace services/api run dev",
+    "test": "npm --workspaces --if-present run test",
     "typecheck": "npm --workspaces --if-present run typecheck"
   },
   "engines": {
