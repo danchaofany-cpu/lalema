@@ -1,0 +1,22 @@
+{
+  "name": "lalema",
+  "version": "0.1.0",
+  "private": true,
+  "description": "拉了吗 - privacy-first bowel health tracking app",
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm --workspace apps/mobile run start",
+    "mobile:ios": "npm --workspace apps/mobile run ios",
+    "mobile:android": "npm --workspace apps/mobile run android",
+    "test": "npm --workspace packages/shared run test",
+    "typecheck": "npm --workspaces --if-present run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
