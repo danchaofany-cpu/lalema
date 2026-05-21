@@ -46,6 +46,11 @@ export type CreateManualRecordInput = {
   habits: HabitTag[];
 };
 
+export type CreatePhotoRecordInput = CreateManualRecordInput & {
+  photoLocalUri: string;
+  photoRetention: PhotoRetention;
+};
+
 export type UpdateManualRecordInput = {
   bristolType: BristolType;
   color: string;
@@ -94,6 +99,17 @@ export const createManualRecord = (input: CreateManualRecordInput): BowelRecord 
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+  };
+};
+
+export const createPhotoRecord = (input: CreatePhotoRecordInput): BowelRecord => {
+  const record = createManualRecord(input);
+
+  return {
+    ...record,
+    inputType: "photo",
+    photoLocalUri: input.photoLocalUri,
+    photoRetention: input.photoRetention,
   };
 };
 

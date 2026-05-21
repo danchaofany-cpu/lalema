@@ -1,44 +1,180 @@
-import type { BristolType, HabitTag } from "@lalema/shared";
+import type { BristolType, HabitTag, PhotoRetention } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
+import * as FileSystem from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
 
 const colorOptions = ["棕色", "深棕", "偏黄", "偏绿", "偏黑", "偏红"];
 const habitOptions: HabitTag[] = ["饮水充足", "饮水较少", "辛辣", "油腻", "蔬果", "运动", "熬夜", "压力"];
+const retentionOptions: Array<{ value: PhotoRetention; label: string }> = [
+  { value: "no_upload", label: "仅识别不保留" },
+  { value: "delete_after_analysis", label: "识别后删除" },
+  { value: "keep_for_history", label: "保留到历史" },
+];
+
+const persistPhotoToAppStorage = async (sourceUri: string) => {
+  const directory = `${FileSystem.documentDirectory ?? ""}record-photos/`;
+  await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+  const extension = sourceUri.split(".").pop()?.split("?")[0] || "jpg";
+  const targetUri = `${directory}${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${extension}`;
+  await FileSystem.copyAsync({ from: sourceUri, to: targetUri });
+  return targetUri;
+};
 
 export default function RecordScreen() {
   const router = useRouter();
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
+  const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
+  const [mode, setMode] = useState<"manual" | "photo">("manual");
   const [bristolType, setBristolType] = useState<BristolType>(4);
   const [color, setColor] = useState("棕色");
   const [notes, setNotes] = useState("");
   const [habits, setHabits] = useState<HabitTag[]>([]);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [photoLocalUri, setPhotoLocalUri] = useState<string | null>(null);
+  const [photoRetention, setPhotoRetention] = useState<PhotoRetention>("no_upload");
+  const [isSaving, setIsSaving] = useState(false);
+  const [photoError, setPhotoError] = useState("");
 
   const toggleHabit = (habit: HabitTag) => {
     setHabits((current) => (current.includes(habit) ? current.filter((item) => item !== habit) : [...current, habit]));
   };
 
-  const save = () => {
-    addManualRecord({
+  const pickImage = async (source: "camera" | "library") => {
+    setPhotoError("");
+
+    if (!privacyAccepted) {
+      setPhotoError("请先确认照片隐私说明。");
+      return;
+    }
+
+    const permission =
+      source === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      setPhotoError(source === "camera" ? "需要相机权限才能拍照记录。" : "需要相册权限才能选择照片。");
+      return;
+    }
+
+    const result =
+      source === "camera"
+        ? await ImagePicker.launchCameraAsync({
+            allowsEditing: false,
+            quality: 0.8,
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            allowsEditing: false,
+            quality: 0.8,
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          });
+
+    if (!result.canceled) {
+      setPhotoLocalUri(result.assets[0]?.uri ?? null);
+    }
+  };
+
+  const save = async () => {
+    if (isSaving) {
+      return;
+    }
+
+    setPhotoError("");
+    const payload = {
       bristolType,
       color,
       recordedAt: new Date().toISOString(),
       notes,
       habits,
-    });
+    };
+
+    if (mode === "photo") {
+      if (!photoLocalUri) {
+        setPhotoError("请先拍照或选择一张照片。");
+        return;
+      }
+
+      try {
+        setIsSaving(true);
+        const storedPhotoUri = photoRetention === "keep_for_history" ? await persistPhotoToAppStorage(photoLocalUri) : photoLocalUri;
+        addPhotoRecord({
+          ...payload,
+          photoLocalUri: storedPhotoUri,
+          photoRetention,
+        });
+      } catch {
+        setPhotoError("照片保存失败，请重新选择照片后再试。");
+        setIsSaving(false);
+        return;
+      }
+    } else {
+      addManualRecord(payload);
+    }
+
     router.replace("/");
   };
 
   return (
     <Screen>
       <View>
-        <Text style={styles.title}>手动记录</Text>
-        <Text style={styles.subtitle}>第一版先记录结构化信息。拍照 AI 识别会在下一阶段加入。</Text>
+        <Text style={styles.title}>记录一次</Text>
+        <Text style={styles.subtitle}>可以手动记录，也可以先把照片保存在本机。AI 识别和上传会在下一阶段加入。</Text>
       </View>
+
+      <View style={styles.segment}>
+        <Pressable onPress={() => setMode("manual")} style={[styles.segmentButton, mode === "manual" && styles.segmentActive]}>
+          <Text style={[styles.segmentText, mode === "manual" && styles.segmentTextActive]}>手动</Text>
+        </Pressable>
+        <Pressable onPress={() => setMode("photo")} style={[styles.segmentButton, mode === "photo" && styles.segmentActive]}>
+          <Text style={[styles.segmentText, mode === "photo" && styles.segmentTextActive]}>拍照</Text>
+        </Pressable>
+      </View>
+
+      {mode === "photo" ? (
+        <View style={styles.section}>
+          <Text style={styles.label}>照片隐私</Text>
+          <Pressable onPress={() => setPrivacyAccepted((value) => !value)} style={styles.privacyBox}>
+            <View style={[styles.checkbox, privacyAccepted && styles.checkboxActive]}>
+              {privacyAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
+            </View>
+            <Text style={styles.privacyText}>
+              我理解照片当前只用于本机记录，不会上传。选择“保留到历史”时，照片会复制到 App 私有目录。
+            </Text>
+          </Pressable>
+
+          <View style={styles.photoActions}>
+            <Pressable onPress={() => void pickImage("camera")} style={styles.secondaryButton}>
+              <Text style={styles.secondaryText}>拍照</Text>
+            </Pressable>
+            <Pressable onPress={() => void pickImage("library")} style={styles.secondaryButton}>
+              <Text style={styles.secondaryText}>从相册选择</Text>
+            </Pressable>
+          </View>
+
+          {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
+          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.preview} /> : null}
+
+          <Text style={styles.label}>原图保留策略</Text>
+          <View style={styles.grid}>
+            {retentionOptions.map((item) => (
+              <Pressable
+                key={item.value}
+                onPress={() => setPhotoRetention(item.value)}
+                style={[styles.option, photoRetention === item.value && styles.optionActive]}
+              >
+                <Text style={[styles.optionText, photoRetention === item.value && styles.optionTextActive]}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <Text style={styles.label}>Bristol 类型</Text>
@@ -90,8 +226,8 @@ export default function RecordScreen() {
         />
       </View>
 
-      <Pressable onPress={save} style={styles.saveButton}>
-        <Text style={styles.saveText}>保存记录</Text>
+      <Pressable onPress={() => void save()} style={styles.saveButton}>
+        <Text style={styles.saveText}>{isSaving ? "保存中..." : "保存记录"}</Text>
       </Pressable>
     </Screen>
   );
@@ -169,5 +305,92 @@ const styles = StyleSheet.create({
     color: colors.surface,
     fontSize: 17,
     fontWeight: "800",
+  },
+  segment: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    padding: spacing.xs,
+  },
+  segmentButton: {
+    alignItems: "center",
+    borderRadius: 6,
+    flex: 1,
+    paddingVertical: spacing.md,
+  },
+  segmentActive: {
+    backgroundColor: colors.primary,
+  },
+  segmentText: {
+    color: colors.muted,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  segmentTextActive: {
+    color: colors.surface,
+  },
+  privacyBox: {
+    alignItems: "flex-start",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  checkbox: {
+    alignItems: "center",
+    borderColor: colors.border,
+    borderRadius: 4,
+    borderWidth: 1,
+    height: 22,
+    justifyContent: "center",
+    width: 22,
+  },
+  checkboxActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  checkmark: {
+    color: colors.surface,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  privacyText: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  photoActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  secondaryButton: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1,
+    padding: spacing.md,
+  },
+  secondaryText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  error: {
+    color: colors.danger,
+    fontSize: 14,
+  },
+  preview: {
+    aspectRatio: 1,
+    backgroundColor: colors.border,
+    borderRadius: 8,
+    width: "100%",
   },
 });

@@ -1,5 +1,5 @@
-import type { BowelRecord, CreateManualRecordInput, UpdateManualRecordInput } from "@lalema/shared";
-import { createManualRecord, softDeleteRecord, updateManualRecord } from "@lalema/shared";
+import type { BowelRecord, CreateManualRecordInput, CreatePhotoRecordInput, UpdateManualRecordInput } from "@lalema/shared";
+import { createManualRecord, createPhotoRecord, softDeleteRecord, updateManualRecord } from "@lalema/shared";
 import { create } from "zustand";
 import { listRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
 
@@ -8,6 +8,7 @@ type RecordsState = {
   isHydrated: boolean;
   hydrate: () => Promise<void>;
   addManualRecord: (input: CreateManualRecordInput) => BowelRecord;
+  addPhotoRecord: (input: CreatePhotoRecordInput) => BowelRecord;
   updateManualRecord: (id: string, input: UpdateManualRecordInput) => BowelRecord | null;
   deleteRecord: (id: string) => BowelRecord | null;
   latestRecord: () => BowelRecord | null;
@@ -24,6 +25,14 @@ export const useRecordsStore = create<RecordsState>((set, get) => ({
   },
   addManualRecord: (input) => {
     const record = createManualRecord(input);
+    set((state) => ({
+      records: [record, ...state.records],
+    }));
+    void upsertRecord(record);
+    return record;
+  },
+  addPhotoRecord: (input) => {
+    const record = createPhotoRecord(input);
     set((state) => ({
       records: [record, ...state.records],
     }));

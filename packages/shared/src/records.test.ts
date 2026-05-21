@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BRISTOL_TYPES,
   createManualRecord,
+  createPhotoRecord,
   getBristolLabel,
   softDeleteRecord,
   summarizeTendency,
@@ -36,6 +37,23 @@ describe("record domain helpers", () => {
     expect(record.photoRetention).toBe("no_upload");
     expect(record.userEdited).toBe(true);
     expect(record.aiExplanation).toBe("");
+  });
+
+  it("creates a local photo record with explicit retention", () => {
+    const record = createPhotoRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T10:00:00.000Z",
+      notes: "拍照记录",
+      habits: ["蔬果"],
+      photoLocalUri: "file:///tmp/photo.jpg",
+      photoRetention: "no_upload",
+    });
+
+    expect(record.inputType).toBe("photo");
+    expect(record.photoLocalUri).toBe("file:///tmp/photo.jpg");
+    expect(record.photoRetention).toBe("no_upload");
+    expect(record.photoRemoteKey).toBeNull();
   });
 
   it("updates editable manual record fields", () => {

@@ -2,7 +2,7 @@ import type { BristolType, HabitTag } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Screen } from "../../src/components/Screen";
 import { useRecordsStore } from "../../src/store/recordsStore";
 import { colors, spacing } from "../../src/theme";
@@ -60,6 +60,16 @@ export default function RecordDetailScreen() {
         <Text style={styles.title}>编辑记录</Text>
         <Text style={styles.subtitle}>修改后会更新本地 SQLite 记录。</Text>
       </View>
+
+      {record.inputType === "photo" && record.photoLocalUri ? (
+        <View style={styles.section}>
+          <Text style={styles.label}>本地照片</Text>
+          <Image source={{ uri: record.photoLocalUri }} style={styles.preview} />
+          <Text style={styles.subtitle}>
+            {record.photoRetention === "keep_for_history" ? "已选择保留到历史。" : "此记录未选择长期保留原图。"}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <Text style={styles.label}>Bristol 类型</Text>
@@ -207,5 +217,11 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 17,
     fontWeight: "800",
+  },
+  preview: {
+    aspectRatio: 1,
+    backgroundColor: colors.border,
+    borderRadius: 8,
+    width: "100%",
   },
 });
