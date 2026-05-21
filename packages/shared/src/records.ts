@@ -1,0 +1,91 @@
+export type RecordInputType = "photo" | "manual";
+
+export type BristolType = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export type StoolTendency = "偏干" | "正常" | "偏稀" | "需留意";
+
+export type PhotoRetention = "no_upload" | "delete_after_analysis" | "keep_for_history";
+
+export type HabitTag =
+  | "饮水充足"
+  | "饮水较少"
+  | "辛辣"
+  | "油腻"
+  | "蔬果"
+  | "运动"
+  | "熬夜"
+  | "压力";
+
+export type BowelRecord = {
+  id: string;
+  userId: string;
+  recordedAt: string;
+  inputType: RecordInputType;
+  bristolType: BristolType;
+  color: string;
+  shape: string;
+  tendency: StoolTendency;
+  confidence: number;
+  aiExplanation: string;
+  userEdited: boolean;
+  photoLocalUri: string | null;
+  photoRemoteKey: string | null;
+  photoRetention: PhotoRetention;
+  notes: string;
+  habits: HabitTag[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+};
+
+export type CreateManualRecordInput = {
+  bristolType: BristolType;
+  color: string;
+  recordedAt: string;
+  notes: string;
+  habits: HabitTag[];
+};
+
+export const BRISTOL_TYPES: Array<{ value: BristolType; label: string; tendency: StoolTendency }> = [
+  { value: 1, label: "分离硬块", tendency: "偏干" },
+  { value: 2, label: "块状", tendency: "偏干" },
+  { value: 3, label: "表面裂纹", tendency: "正常" },
+  { value: 4, label: "光滑柔软", tendency: "正常" },
+  { value: 5, label: "柔软块状", tendency: "正常" },
+  { value: 6, label: "糊状", tendency: "偏稀" },
+  { value: 7, label: "水样", tendency: "偏稀" },
+];
+
+export const getBristolLabel = (type: BristolType): string => {
+  return BRISTOL_TYPES.find((item) => item.value === type)?.label ?? "未知";
+};
+
+export const summarizeTendency = (type: BristolType): StoolTendency => {
+  return BRISTOL_TYPES.find((item) => item.value === type)?.tendency ?? "需留意";
+};
+
+export const createManualRecord = (input: CreateManualRecordInput): BowelRecord => {
+  const now = new Date().toISOString();
+
+  return {
+    id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+    userId: "guest",
+    recordedAt: input.recordedAt,
+    inputType: "manual",
+    bristolType: input.bristolType,
+    color: input.color,
+    shape: getBristolLabel(input.bristolType),
+    tendency: summarizeTendency(input.bristolType),
+    confidence: 1,
+    aiExplanation: "",
+    userEdited: true,
+    photoLocalUri: null,
+    photoRemoteKey: null,
+    photoRetention: "no_upload",
+    notes: input.notes,
+    habits: input.habits,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+};
