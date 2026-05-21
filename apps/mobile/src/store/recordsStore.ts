@@ -1,7 +1,7 @@
 import type { BowelRecord, CreateManualRecordInput, CreatePhotoRecordInput, UpdateManualRecordInput } from "@lalema/shared";
 import { createManualRecord, createPhotoRecord, softDeleteRecord, updateManualRecord } from "@lalema/shared";
 import { create } from "zustand";
-import { listRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
+import { listRecords, softDeleteAllRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
 
 type RecordsState = {
   records: BowelRecord[];
@@ -11,6 +11,7 @@ type RecordsState = {
   addPhotoRecord: (input: CreatePhotoRecordInput) => BowelRecord;
   updateManualRecord: (id: string, input: UpdateManualRecordInput) => BowelRecord | null;
   deleteRecord: (id: string) => BowelRecord | null;
+  clearAllRecords: () => void;
   latestRecord: () => BowelRecord | null;
   visibleRecords: () => BowelRecord[];
   findRecord: (id: string) => BowelRecord | null;
@@ -64,6 +65,13 @@ export const useRecordsStore = create<RecordsState>((set, get) => ({
     }));
     void softDeleteRecordById(id, deleted.deletedAt ?? deleted.updatedAt);
     return deleted;
+  },
+  clearAllRecords: () => {
+    const now = new Date().toISOString();
+    set((state) => ({
+      records: state.records.map((record) => (record.deletedAt === null ? { ...record, updatedAt: now, deletedAt: now } : record)),
+    }));
+    void softDeleteAllRecords(now);
   },
   latestRecord: () => {
     return get().visibleRecords()[0] ?? null;

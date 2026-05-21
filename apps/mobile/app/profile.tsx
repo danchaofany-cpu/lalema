@@ -1,15 +1,20 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Screen } from "../src/components/Screen";
+import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
 
 export default function ProfileScreen() {
+  const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
+  const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
+
   return (
     <Screen>
       <Text style={styles.title}>我的</Text>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>游客模式</Text>
-        <Text style={styles.body}>当前记录只保存在本机。登录和云端同步会在后续阶段加入。</Text>
+        <Text style={styles.body}>当前记录只保存在本机 SQLite。登录和云端同步会在后续阶段加入。</Text>
+        <Text style={styles.body}>本机可见记录：{visibleCount} 条</Text>
       </View>
 
       <View style={styles.card}>
@@ -18,8 +23,21 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>隐私设置</Text>
-        <Text style={styles.body}>拍照上传、识别后删除原图和数据删除请求会在 AI 识别阶段加入。</Text>
+        <Text style={styles.cardTitle}>照片与上传</Text>
+        <Text style={styles.body}>拍照或相册记录默认先保存在本机。只有在记录页勾选上传授权并点击 Mock 识别时，才会发送到本地开发 API。</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>开发 API</Text>
+        <Text style={styles.body}>Mock 识别需要先启动 API，并配置 `EXPO_PUBLIC_API_BASE_URL`。真机调试应使用电脑局域网 IP，而不是 127.0.0.1。</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>本地数据</Text>
+        <Text style={styles.body}>当前删除为本机软删除。账号删除、云端删除和远程原图删除会在同步阶段实现。</Text>
+        <Pressable onPress={clearAllRecords} style={styles.deleteButton}>
+          <Text style={styles.deleteText}>清空本机记录</Text>
+        </Pressable>
       </View>
     </Screen>
   );
@@ -48,5 +66,18 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 15,
     lineHeight: 22,
+  },
+  deleteButton: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.danger,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+  },
+  deleteText: {
+    color: colors.danger,
+    fontSize: 15,
+    fontWeight: "800",
   },
 });

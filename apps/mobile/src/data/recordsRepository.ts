@@ -170,3 +170,9 @@ export const softDeleteRecordById = async (id: string, deletedAt: string): Promi
   const database = await getDatabase();
   await database.runAsync("UPDATE bowel_records SET updated_at = ?, deleted_at = ? WHERE id = ?", deletedAt, deletedAt, id);
 };
+
+export const softDeleteAllRecords = async (deletedAt: string): Promise<void> => {
+  await initializeRecordsRepository();
+  const database = await getDatabase();
+  await database.runAsync("UPDATE bowel_records SET updated_at = ?, deleted_at = ? WHERE deleted_at IS NULL", deletedAt, deletedAt);
+};
