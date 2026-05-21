@@ -44,6 +44,7 @@ export default function Layout() {
       <Tabs.Screen name="trends" options={{ title: "趋势", tabBarIcon: tabIcon("analytics-outline") }} />
       <Tabs.Screen name="history" options={{ title: "历史", tabBarIcon: tabIcon("calendar-outline") }} />
       <Tabs.Screen name="profile" options={{ title: "我的", tabBarIcon: tabIcon("person-outline") }} />
+      <Tabs.Screen name="records/[id]" options={{ href: null }} />
     </Tabs>
   );
 }

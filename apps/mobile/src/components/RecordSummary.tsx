@@ -1,16 +1,18 @@
 import type { BowelRecord } from "@lalema/shared";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, spacing } from "../theme";
 
 type RecordSummaryProps = {
   record: BowelRecord;
+  onPress?: () => void;
 };
 
-export const RecordSummary = ({ record }: RecordSummaryProps) => {
+export const RecordSummary = ({ record, onPress }: RecordSummaryProps) => {
   const date = new Date(record.recordedAt);
+  const Container = onPress ? Pressable : View;
 
   return (
-    <View style={styles.card}>
+    <Container onPress={onPress} style={styles.card}>
       <View style={styles.row}>
         <Text style={styles.title}>Bristol {record.bristolType} 型</Text>
         <Text style={styles.time}>
@@ -21,7 +23,7 @@ export const RecordSummary = ({ record }: RecordSummaryProps) => {
         {record.color} · {record.shape} · {record.tendency}
       </Text>
       {record.notes ? <Text style={styles.notes}>{record.notes}</Text> : null}
-    </View>
+    </Container>
   );
 };
 

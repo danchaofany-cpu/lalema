@@ -1,3 +1,4 @@
+import { type Href, useRouter } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 import { RecordSummary } from "../src/components/RecordSummary";
 import { Screen } from "../src/components/Screen";
@@ -5,7 +6,8 @@ import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
 
 export default function HistoryScreen() {
-  const records = useRecordsStore((state) => state.records.filter((record) => record.deletedAt === null));
+  const router = useRouter();
+  const records = useRecordsStore((state) => state.visibleRecords());
 
   return (
     <Screen>
@@ -13,7 +15,13 @@ export default function HistoryScreen() {
       {records.length === 0 ? (
         <Text style={styles.empty}>还没有历史记录。</Text>
       ) : (
-        records.map((record) => <RecordSummary key={record.id} record={record} />)
+        records.map((record) => (
+          <RecordSummary
+            key={record.id}
+            record={record}
+            onPress={() => router.push({ pathname: "/records/[id]", params: { id: record.id } } as unknown as Href)}
+          />
+        ))
       )}
     </Screen>
   );
