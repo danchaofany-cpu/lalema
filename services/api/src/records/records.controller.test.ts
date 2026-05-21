@@ -1,0 +1,50 @@
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { createManualRecord } from "@lalema/shared";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppModule } from "../app.module";
+
+describe("RecordsController", () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("creates, lists, and soft deletes records", async () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T08:00:00",
+      notes: "",
+      habits: [],
+    });
+
+    await request(app.getHttpServer()).post("/records").send(record).expect(201);
+
+    await request(app.getHttpServer())
+      .get("/records")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toHaveLength(1);
+        expect(body[0].id).toBe(record.id);
+      });
+
+    await request(app.getHttpServer())
+      .delete(`/records/${record.id}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.deletedAt).not.toBeNull();
+      });
+  });
+});
