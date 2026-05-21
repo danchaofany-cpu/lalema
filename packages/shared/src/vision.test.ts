@@ -10,6 +10,7 @@ describe("vision domain helpers", () => {
 
     expect(result.recordId).toBe("record_1");
     expect(result.provider).toBe("mock-vision");
+    expect(result.photoRemoteKey).toBeNull();
     expect(result.bristolType).toBeGreaterThanOrEqual(1);
     expect(result.bristolType).toBeLessThanOrEqual(7);
     expect(result.confidence).toBeGreaterThan(0);

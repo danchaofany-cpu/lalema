@@ -5,7 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { analyzePhoto } from "../src/api/visionClient";
+import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
@@ -13,8 +13,8 @@ import { colors, spacing } from "../src/theme";
 const colorOptions = ["棕色", "深棕", "偏黄", "偏绿", "偏黑", "偏红"];
 const habitOptions: HabitTag[] = ["饮水充足", "饮水较少", "辛辣", "油腻", "蔬果", "运动", "熬夜", "压力"];
 const retentionOptions: Array<{ value: PhotoRetention; label: string }> = [
-  { value: "no_upload", label: "仅识别不保留" },
-  { value: "delete_after_analysis", label: "识别后删除" },
+  { value: "no_upload", label: "只本机保存" },
+  { value: "delete_after_analysis", label: "上传识别后删除" },
   { value: "keep_for_history", label: "保留到历史" },
 ];
 
@@ -42,6 +42,8 @@ export default function RecordScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisExplanation, setAnalysisExplanation] = useState("");
+  const [uploadAccepted, setUploadAccepted] = useState(false);
+  const [photoRemoteKey, setPhotoRemoteKey] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
 
   const toggleHabit = (habit: HabitTag) => {
@@ -107,11 +109,12 @@ export default function RecordScreen() {
       try {
         setIsSaving(true);
         const storedPhotoUri = photoRetention === "keep_for_history" ? await persistPhotoToAppStorage(photoLocalUri) : photoLocalUri;
-        addPhotoRecord({
-          ...payload,
-          photoLocalUri: storedPhotoUri,
-          photoRetention,
-        });
+      addPhotoRecord({
+        ...payload,
+        photoLocalUri: storedPhotoUri,
+        photoRemoteKey,
+        photoRetention,
+      });
       } catch {
         setPhotoError("照片保存失败，请重新选择照片后再试。");
         setIsSaving(false);
@@ -134,10 +137,16 @@ export default function RecordScreen() {
     setIsAnalyzing(true);
 
     try {
-      const result = await analyzePhoto({ photoLocalUri });
+      if (!uploadAccepted) {
+        setPhotoError("请先确认上传授权，再进行 Mock 识别。");
+        return;
+      }
+
+      const result = await analyzeUploadedPhoto(photoLocalUri);
       setBristolType(result.bristolType);
       setColor(result.color);
       setAnalysisExplanation(result.explanation);
+      setPhotoRemoteKey(result.photoRemoteKey);
     } catch {
       setPhotoError("Mock 识别服务暂不可用。请确认 API 已启动，并配置 EXPO_PUBLIC_API_BASE_URL。");
     } finally {
@@ -170,6 +179,15 @@ export default function RecordScreen() {
             </View>
             <Text style={styles.privacyText}>
               我理解照片当前只用于本机记录。点击 Mock 识别时只会发送本地 URI 做开发调试，不上传图片文件。
+            </Text>
+          </Pressable>
+
+          <Pressable onPress={() => setUploadAccepted((value) => !value)} style={styles.privacyBox}>
+            <View style={[styles.checkbox, uploadAccepted && styles.checkboxActive]}>
+              {uploadAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
+            </View>
+            <Text style={styles.privacyText}>
+              我同意将本次照片上传到本地开发 API 做 Mock 识别。当前仅用于调试，真实模型和云存储尚未接入。
             </Text>
           </Pressable>
 

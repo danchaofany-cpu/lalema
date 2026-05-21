@@ -48,6 +48,7 @@ export type CreateManualRecordInput = {
 
 export type CreatePhotoRecordInput = CreateManualRecordInput & {
   photoLocalUri: string;
+  photoRemoteKey?: string | null;
   photoRetention: PhotoRetention;
 };
 
@@ -109,6 +110,7 @@ export const createPhotoRecord = (input: CreatePhotoRecordInput): BowelRecord =>
     ...record,
     inputType: "photo",
     photoLocalUri: input.photoLocalUri,
+    photoRemoteKey: input.photoRemoteKey ?? null,
     photoRetention: input.photoRetention,
   };
 };

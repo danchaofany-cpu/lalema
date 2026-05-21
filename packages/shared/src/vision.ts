@@ -13,6 +13,7 @@ export type VisionAnalyzeResult = {
   recordId: string | null;
   provider: VisionProviderId;
   model: string;
+  photoRemoteKey: string | null;
   bristolType: BristolType;
   color: string;
   shape: string;
@@ -32,6 +33,7 @@ export const createMockVisionAnalysis = (request: VisionAnalyzeRequest): VisionA
     recordId: request.recordId ?? null,
     provider: "mock-vision",
     model: "mock-v1",
+    photoRemoteKey: request.photoRemoteKey ?? null,
     bristolType: MOCK_BRISTOL_TYPE,
     color: "棕色",
     shape,

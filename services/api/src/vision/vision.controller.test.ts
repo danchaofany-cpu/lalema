@@ -31,4 +31,20 @@ describe("VisionController", () => {
         expect(body.explanation).toContain("AI 初步判断");
       });
   });
+
+  it("POST /vision/analyze-upload stores a local upload and returns a remote key", async () => {
+    await request(app.getHttpServer())
+      .post("/vision/analyze-upload")
+      .field("recordId", "record_upload_1")
+      .attach("photo", Buffer.from("fake-image"), {
+        filename: "photo.jpg",
+        contentType: "image/jpeg",
+      })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.provider).toBe("mock-vision");
+        expect(body.recordId).toBe("record_upload_1");
+        expect(body.photoRemoteKey).toContain("local/");
+      });
+  });
 });
