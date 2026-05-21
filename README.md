@@ -28,6 +28,30 @@ npm install
 npm run mobile
 ```
 
+启动 API：
+
+```bash
+npm run api
+```
+
+Mock 识别需要移动端知道 API 地址：
+
+```bash
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3000 npm run mobile
+```
+
+真机调试时不要用 `127.0.0.1`，改成电脑局域网 IP，例如：
+
+```bash
+EXPO_PUBLIC_API_BASE_URL=http://192.168.31.35:3000 npm run mobile
+```
+
+Android 模拟器通常使用：
+
+```bash
+EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:3000 npm run mobile
+```
+
 运行测试：
 
 ```bash
