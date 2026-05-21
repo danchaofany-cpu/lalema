@@ -47,4 +47,42 @@ describe("RecordsController", () => {
         expect(body.deletedAt).not.toBeNull();
       });
   });
+
+  it("rejects records with an invalid Bristol type", async () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T08:00:00",
+      notes: "",
+      habits: [],
+    });
+
+    await request(app.getHttpServer())
+      .post("/records")
+      .send({ ...record, bristolType: 9 })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body.message).toBe("Invalid record payload");
+        expect(body.errors).toContain("bristolType must be an integer from 1 to 7");
+      });
+  });
+
+  it("rejects record updates with an invalid tendency", async () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T08:00:00",
+      notes: "",
+      habits: [],
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/records/${record.id}`)
+      .send({ ...record, tendency: "未知" })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body.message).toBe("Invalid record payload");
+        expect(body.errors).toContain("tendency must be a known stool tendency");
+      });
+  });
 });

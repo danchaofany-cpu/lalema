@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post } from "@nestjs/common";
-import type { BowelRecord } from "@lalema/shared";
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Param, Patch, Post } from "@nestjs/common";
+import { validateBowelRecord, type BowelRecord } from "@lalema/shared";
 import { RecordsService } from "./records.service";
 
 @Controller("records")
@@ -12,17 +12,29 @@ export class RecordsController {
   }
 
   @Post()
-  create(@Body() record: BowelRecord): BowelRecord {
-    return this.recordsService.upsert(record);
+  create(@Body() record: unknown): BowelRecord {
+    return this.recordsService.upsert(this.parseRecord(record));
   }
 
   @Patch(":id")
-  update(@Param("id") id: string, @Body() record: BowelRecord): BowelRecord {
-    return this.recordsService.upsert({ ...record, id });
+  update(@Param("id") id: string, @Body() record: unknown): BowelRecord {
+    return this.recordsService.upsert({ ...this.parseRecord(record), id });
   }
 
   @Delete(":id")
   remove(@Param("id") id: string): BowelRecord | null {
     return this.recordsService.softDelete(id);
+  }
+
+  private parseRecord(record: unknown): BowelRecord {
+    const result = validateBowelRecord(record);
+    if (!result.valid) {
+      throw new BadRequestException({
+        message: "Invalid record payload",
+        errors: result.errors,
+      });
+    }
+
+    return record as BowelRecord;
   }
 }
