@@ -14,6 +14,7 @@
     "@lalema/shared": "*",
     "expo": "~51.0.0",
     "expo-router": "~3.5.0",
+    "expo-sqlite": "^55.0.16",
     "expo-status-bar": "~1.12.1",
     "react": "18.2.0",
     "react-native": "0.74.5",
