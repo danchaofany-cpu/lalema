@@ -47,6 +47,8 @@ export type CreateManualRecordInput = {
 };
 
 export type CreatePhotoRecordInput = CreateManualRecordInput & {
+  confidence?: number;
+  aiExplanation?: string;
   photoLocalUri: string;
   photoRemoteKey?: string | null;
   photoRetention: PhotoRetention;
@@ -109,6 +111,9 @@ export const createPhotoRecord = (input: CreatePhotoRecordInput): BowelRecord =>
   return {
     ...record,
     inputType: "photo",
+    confidence: input.confidence ?? record.confidence,
+    aiExplanation: input.aiExplanation ?? record.aiExplanation,
+    userEdited: input.aiExplanation ? false : record.userEdited,
     photoLocalUri: input.photoLocalUri,
     photoRemoteKey: input.photoRemoteKey ?? null,
     photoRetention: input.photoRetention,

@@ -1,4 +1,4 @@
-import type { BristolType, HabitTag, PhotoRetention } from "@lalema/shared";
+import type { BristolType, HabitTag, PhotoRetention, VisionAnalyzeResult } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -42,6 +42,7 @@ export default function RecordScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisExplanation, setAnalysisExplanation] = useState("");
+  const [analysisResult, setAnalysisResult] = useState<VisionAnalyzeResult | null>(null);
   const [uploadAccepted, setUploadAccepted] = useState(false);
   const [photoRemoteKey, setPhotoRemoteKey] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
@@ -83,6 +84,9 @@ export default function RecordScreen() {
 
     if (!result.canceled) {
       setPhotoLocalUri(result.assets[0]?.uri ?? null);
+      setPhotoRemoteKey(null);
+      setAnalysisExplanation("");
+      setAnalysisResult(null);
     }
   };
 
@@ -111,10 +115,12 @@ export default function RecordScreen() {
         const storedPhotoUri = photoRetention === "keep_for_history" ? await persistPhotoToAppStorage(photoLocalUri) : photoLocalUri;
       addPhotoRecord({
         ...payload,
-        photoLocalUri: storedPhotoUri,
-        photoRemoteKey,
-        photoRetention,
-      });
+          photoLocalUri: storedPhotoUri,
+          photoRemoteKey,
+          photoRetention,
+          confidence: analysisResult?.confidence,
+          aiExplanation: analysisResult?.explanation,
+        });
       } catch {
         setPhotoError("照片保存失败，请重新选择照片后再试。");
         setIsSaving(false);
@@ -146,6 +152,7 @@ export default function RecordScreen() {
       setBristolType(result.bristolType);
       setColor(result.color);
       setAnalysisExplanation(result.explanation);
+      setAnalysisResult(result);
       setPhotoRemoteKey(result.photoRemoteKey);
     } catch {
       setPhotoError("Mock 识别服务暂不可用。请确认 API 已启动，并配置 EXPO_PUBLIC_API_BASE_URL。");

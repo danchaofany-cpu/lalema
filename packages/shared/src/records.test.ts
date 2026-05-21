@@ -48,12 +48,17 @@ describe("record domain helpers", () => {
       habits: ["蔬果"],
       photoLocalUri: "file:///tmp/photo.jpg",
       photoRetention: "no_upload",
+      confidence: 0.72,
+      aiExplanation: "AI 初步判断：接近 Bristol 4 型。",
     });
 
     expect(record.inputType).toBe("photo");
     expect(record.photoLocalUri).toBe("file:///tmp/photo.jpg");
     expect(record.photoRetention).toBe("no_upload");
     expect(record.photoRemoteKey).toBeNull();
+    expect(record.confidence).toBe(0.72);
+    expect(record.aiExplanation).toContain("AI 初步判断");
+    expect(record.userEdited).toBe(false);
   });
 
   it("updates editable manual record fields", () => {

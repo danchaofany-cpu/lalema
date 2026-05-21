@@ -71,6 +71,14 @@ export default function RecordDetailScreen() {
         </View>
       ) : null}
 
+      {record.aiExplanation ? (
+        <View style={styles.aiCard}>
+          <Text style={styles.label}>AI 初步判断</Text>
+          <Text style={styles.aiBody}>{record.aiExplanation}</Text>
+          <Text style={styles.aiMeta}>置信度 {Math.round(record.confidence * 100)}%</Text>
+        </View>
+      ) : null}
+
       <View style={styles.section}>
         <Text style={styles.label}>Bristol 类型</Text>
         <View style={styles.grid}>
@@ -223,5 +231,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     borderRadius: 8,
     width: "100%",
+  },
+  aiCard: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 8,
+    gap: spacing.sm,
+    padding: spacing.lg,
+  },
+  aiBody: {
+    color: colors.text,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  aiMeta: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: "800",
   },
 });

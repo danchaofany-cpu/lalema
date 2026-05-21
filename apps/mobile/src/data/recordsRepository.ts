@@ -57,6 +57,15 @@ export const initializeRecordsRepository = async () => {
     CREATE INDEX IF NOT EXISTS idx_bowel_records_recorded_at ON bowel_records(recorded_at);
     CREATE INDEX IF NOT EXISTS idx_bowel_records_deleted_at ON bowel_records(deleted_at);
   `);
+  await ensureColumn(database, "confidence", "REAL NOT NULL DEFAULT 1");
+  await ensureColumn(database, "ai_explanation", "TEXT NOT NULL DEFAULT ''");
+};
+
+const ensureColumn = async (database: SQLite.SQLiteDatabase, columnName: string, definition: string) => {
+  const columns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(bowel_records)");
+  if (!columns.some((column) => column.name === columnName)) {
+    await database.execAsync(`ALTER TABLE bowel_records ADD COLUMN ${columnName} ${definition}`);
+  }
 };
 
 const rowToRecord = (row: RecordRow): BowelRecord => {

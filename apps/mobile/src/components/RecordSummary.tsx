@@ -23,6 +23,7 @@ export const RecordSummary = ({ record, onPress }: RecordSummaryProps) => {
         {record.color} · {record.shape} · {record.tendency}
       </Text>
       {record.notes ? <Text style={styles.notes}>{record.notes}</Text> : null}
+      {record.aiExplanation ? <Text style={styles.aiText}>AI 初步判断 · 置信度 {Math.round(record.confidence * 100)}%</Text> : null}
     </Container>
   );
 };
@@ -59,5 +60,10 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 14,
     lineHeight: 20,
+  },
+  aiText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: "700",
   },
 });
