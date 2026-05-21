@@ -1,5 +1,10 @@
 import type { VisionAnalyzeRequest, VisionAnalyzeResult } from "@lalema/shared";
 
+type HealthResponse = {
+  status: "ok";
+  service: "lalema-api";
+};
+
 export const analyzePhoto = async (
   request: VisionAnalyzeRequest,
   apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL,
@@ -56,4 +61,17 @@ export const analyzeUploadedPhoto = async (
   }
 
   return (await response.json()) as VisionAnalyzeResult;
+};
+
+export const getApiHealth = async (apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL): Promise<HealthResponse> => {
+  if (!apiBaseUrl) {
+    throw new Error("EXPO_PUBLIC_API_BASE_URL is not configured");
+  }
+
+  const response = await fetch(`${apiBaseUrl}/health`);
+  if (!response.ok) {
+    throw new Error(`API health failed with status ${response.status}`);
+  }
+
+  return (await response.json()) as HealthResponse;
 };

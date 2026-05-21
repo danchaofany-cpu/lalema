@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { getApiHealth } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
@@ -6,6 +8,17 @@ import { colors, spacing } from "../src/theme";
 export default function ProfileScreen() {
   const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
+  const [apiStatus, setApiStatus] = useState("未检查");
+
+  const checkApi = async () => {
+    setApiStatus("检查中...");
+    try {
+      const result = await getApiHealth();
+      setApiStatus(`${result.service}: ${result.status}`);
+    } catch {
+      setApiStatus("不可用或未配置");
+    }
+  };
 
   return (
     <Screen>
@@ -30,6 +43,10 @@ export default function ProfileScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>开发 API</Text>
         <Text style={styles.body}>Mock 识别需要先启动 API，并配置 `EXPO_PUBLIC_API_BASE_URL`。真机调试应使用电脑局域网 IP，而不是 127.0.0.1。</Text>
+        <Text style={styles.body}>状态：{apiStatus}</Text>
+        <Pressable onPress={() => void checkApi()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>检查 API 状态</Text>
+        </Pressable>
       </View>
 
       <View style={styles.card}>
@@ -74,6 +91,19 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
+  },
+  secondaryButton: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  secondaryText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: "800",
   },
   deleteText: {
     color: colors.danger,
