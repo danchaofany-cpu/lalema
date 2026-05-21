@@ -1,5 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import { useEffect } from "react";
+import { Text, View } from "react-native";
+import { useRecordsStore } from "../src/store/recordsStore";
 import { colors } from "../src/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -9,6 +12,21 @@ const tabIcon = (name: IconName) => {
 };
 
 export default function Layout() {
+  const hydrate = useRecordsStore((state) => state.hydrate);
+  const isHydrated = useRecordsStore((state) => state.isHydrated);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  if (!isHydrated) {
+    return (
+      <View style={{ alignItems: "center", backgroundColor: colors.background, flex: 1, justifyContent: "center" }}>
+        <Text style={{ color: colors.muted }}>正在加载本地记录...</Text>
+      </View>
+    );
+  }
+
   return (
     <Tabs
       screenOptions={{

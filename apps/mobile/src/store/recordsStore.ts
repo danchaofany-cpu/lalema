@@ -1,32 +1,68 @@
-import type { BowelRecord, CreateManualRecordInput } from "@lalema/shared";
-import { createManualRecord } from "@lalema/shared";
+import type { BowelRecord, CreateManualRecordInput, UpdateManualRecordInput } from "@lalema/shared";
+import { createManualRecord, softDeleteRecord, updateManualRecord } from "@lalema/shared";
 import { create } from "zustand";
+import { listRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
 
 type RecordsState = {
   records: BowelRecord[];
+  isHydrated: boolean;
+  hydrate: () => Promise<void>;
   addManualRecord: (input: CreateManualRecordInput) => BowelRecord;
-  deleteRecord: (id: string) => void;
+  updateManualRecord: (id: string, input: UpdateManualRecordInput) => BowelRecord | null;
+  deleteRecord: (id: string) => BowelRecord | null;
   latestRecord: () => BowelRecord | null;
+  visibleRecords: () => BowelRecord[];
+  findRecord: (id: string) => BowelRecord | null;
 };
 
 export const useRecordsStore = create<RecordsState>((set, get) => ({
   records: [],
+  isHydrated: false,
+  hydrate: async () => {
+    const records = await listRecords();
+    set({ records, isHydrated: true });
+  },
   addManualRecord: (input) => {
     const record = createManualRecord(input);
     set((state) => ({
       records: [record, ...state.records],
     }));
+    void upsertRecord(record);
     return record;
   },
-  deleteRecord: (id) => {
-    const now = new Date().toISOString();
+  updateManualRecord: (id, input) => {
+    const existing = get().records.find((record) => record.id === id);
+    if (!existing) {
+      return null;
+    }
+
+    const updated = updateManualRecord(existing, input);
     set((state) => ({
-      records: state.records.map((record) =>
-        record.id === id ? { ...record, deletedAt: now, updatedAt: now } : record,
-      ),
+      records: state.records.map((record) => (record.id === id ? updated : record)),
     }));
+    void upsertRecord(updated);
+    return updated;
+  },
+  deleteRecord: (id) => {
+    const existing = get().records.find((record) => record.id === id);
+    if (!existing) {
+      return null;
+    }
+
+    const deleted = softDeleteRecord(existing);
+    set((state) => ({
+      records: state.records.map((record) => (record.id === id ? deleted : record)),
+    }));
+    void softDeleteRecordById(id, deleted.deletedAt ?? deleted.updatedAt);
+    return deleted;
   },
   latestRecord: () => {
-    return get().records.find((record) => record.deletedAt === null) ?? null;
+    return get().visibleRecords()[0] ?? null;
+  },
+  visibleRecords: () => {
+    return get().records.filter((record) => record.deletedAt === null);
+  },
+  findRecord: (id) => {
+    return get().records.find((record) => record.id === id) ?? null;
   },
 }));
