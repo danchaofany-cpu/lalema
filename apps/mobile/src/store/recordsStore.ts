@@ -5,6 +5,7 @@ import {
   markRecordSyncFailed,
   markRecordSynced,
   mergeBowelRecords,
+  mergeBowelRecordsWithReport,
   softDeleteRecord,
   updateManualRecord,
 } from "@lalema/shared";
@@ -22,13 +23,20 @@ type RecordsState = {
   updateManualRecord: (id: string, input: UpdateManualRecordInput) => BowelRecord | null;
   deleteRecord: (id: string) => BowelRecord | null;
   clearAllRecords: () => void;
-  mergeRemoteRecords: (records: BowelRecord[]) => Promise<number>;
+  mergeRemoteRecords: (records: BowelRecord[]) => Promise<MergeRemoteRecordsResult>;
   markRecordsSynced: (records: BowelRecord[], syncedAt?: string) => Promise<number>;
   markRecordsSyncFailed: (records: BowelRecord[]) => Promise<number>;
   latestRecord: () => BowelRecord | null;
   visibleRecords: () => BowelRecord[];
   syncCandidateRecords: () => BowelRecord[];
   findRecord: (id: string) => BowelRecord | null;
+};
+
+type MergeRemoteRecordsResult = {
+  remoteCount: number;
+  addedRemote: number;
+  usedRemote: number;
+  keptLocal: number;
 };
 
 export const useRecordsStore = create<RecordsState>((set, get) => ({
@@ -90,10 +98,15 @@ export const useRecordsStore = create<RecordsState>((set, get) => ({
     void softDeleteAllRecords(now);
   },
   mergeRemoteRecords: async (remoteRecords) => {
-    const mergedRecords = mergeBowelRecords(get().records, remoteRecords);
-    set({ records: mergedRecords });
-    await Promise.all(mergedRecords.map((record) => upsertRecord(record)));
-    return remoteRecords.length;
+    const report = mergeBowelRecordsWithReport(get().records, remoteRecords);
+    set({ records: report.mergedRecords });
+    await Promise.all(report.mergedRecords.map((record) => upsertRecord(record)));
+    return {
+      remoteCount: remoteRecords.length,
+      addedRemote: report.decisions.filter((decision) => decision.action === "added_remote").length,
+      usedRemote: report.decisions.filter((decision) => decision.action === "used_remote").length,
+      keptLocal: report.decisions.filter((decision) => decision.action === "kept_local").length,
+    };
   },
   markRecordsSynced: async (records, syncedAt) => {
     const syncedById = new Map(records.map((record) => [record.id, markRecordSynced(record, syncedAt)]));

@@ -47,8 +47,8 @@ export default function ProfileScreen() {
     setPullStatus("拉取中...");
     try {
       const remoteRecords = await fetchRecords({ userId: "guest", deviceId });
-      const mergedCount = await mergeRemoteRecords(remoteRecords);
-      setPullStatus(`已从开发 API 拉取 ${mergedCount} 条`);
+      const result = await mergeRemoteRecords(remoteRecords);
+      setPullStatus(`拉取 ${result.remoteCount} 条，新增 ${result.addedRemote} 条，更新 ${result.usedRemote} 条，保留本机 ${result.keptLocal} 条`);
     } catch {
       setPullStatus("拉取失败，请确认 API 地址和服务状态");
     }
