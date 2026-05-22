@@ -18,6 +18,9 @@ type RecordRow = {
   photo_retention: BowelRecord["photoRetention"];
   notes: string;
   habits_json: string;
+  device_id: string;
+  sync_status: BowelRecord["syncStatus"];
+  last_synced_at: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -50,6 +53,9 @@ export const initializeRecordsRepository = async () => {
       photo_retention TEXT NOT NULL,
       notes TEXT NOT NULL,
       habits_json TEXT NOT NULL,
+      device_id TEXT NOT NULL DEFAULT 'guest-device',
+      sync_status TEXT NOT NULL DEFAULT 'pending',
+      last_synced_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       deleted_at TEXT
@@ -59,6 +65,9 @@ export const initializeRecordsRepository = async () => {
   `);
   await ensureColumn(database, "confidence", "REAL NOT NULL DEFAULT 1");
   await ensureColumn(database, "ai_explanation", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(database, "device_id", "TEXT NOT NULL DEFAULT 'guest-device'");
+  await ensureColumn(database, "sync_status", "TEXT NOT NULL DEFAULT 'pending'");
+  await ensureColumn(database, "last_synced_at", "TEXT");
 };
 
 const ensureColumn = async (database: SQLite.SQLiteDatabase, columnName: string, definition: string) => {
@@ -86,6 +95,9 @@ const rowToRecord = (row: RecordRow): BowelRecord => {
     photoRetention: row.photo_retention,
     notes: row.notes,
     habits: JSON.parse(row.habits_json) as HabitTag[],
+    deviceId: row.device_id,
+    syncStatus: row.sync_status,
+    lastSyncedAt: row.last_synced_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,
@@ -121,10 +133,13 @@ export const upsertRecord = async (record: BowelRecord): Promise<void> => {
       photo_retention,
       notes,
       habits_json,
+      device_id,
+      sync_status,
+      last_synced_at,
       created_at,
       updated_at,
       deleted_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       user_id = excluded.user_id,
       recorded_at = excluded.recorded_at,
@@ -141,6 +156,9 @@ export const upsertRecord = async (record: BowelRecord): Promise<void> => {
       photo_retention = excluded.photo_retention,
       notes = excluded.notes,
       habits_json = excluded.habits_json,
+      device_id = excluded.device_id,
+      sync_status = excluded.sync_status,
+      last_synced_at = excluded.last_synced_at,
       updated_at = excluded.updated_at,
       deleted_at = excluded.deleted_at`,
     record.id,
@@ -159,6 +177,9 @@ export const upsertRecord = async (record: BowelRecord): Promise<void> => {
     record.photoRetention,
     record.notes,
     JSON.stringify(record.habits),
+    record.deviceId,
+    record.syncStatus,
+    record.lastSyncedAt,
     record.createdAt,
     record.updatedAt,
     record.deletedAt,
@@ -168,11 +189,20 @@ export const upsertRecord = async (record: BowelRecord): Promise<void> => {
 export const softDeleteRecordById = async (id: string, deletedAt: string): Promise<void> => {
   await initializeRecordsRepository();
   const database = await getDatabase();
-  await database.runAsync("UPDATE bowel_records SET updated_at = ?, deleted_at = ? WHERE id = ?", deletedAt, deletedAt, id);
+  await database.runAsync(
+    "UPDATE bowel_records SET updated_at = ?, deleted_at = ?, sync_status = 'pending', last_synced_at = NULL WHERE id = ?",
+    deletedAt,
+    deletedAt,
+    id,
+  );
 };
 
 export const softDeleteAllRecords = async (deletedAt: string): Promise<void> => {
   await initializeRecordsRepository();
   const database = await getDatabase();
-  await database.runAsync("UPDATE bowel_records SET updated_at = ?, deleted_at = ? WHERE deleted_at IS NULL", deletedAt, deletedAt);
+  await database.runAsync(
+    "UPDATE bowel_records SET updated_at = ?, deleted_at = ?, sync_status = 'pending', last_synced_at = NULL WHERE deleted_at IS NULL",
+    deletedAt,
+    deletedAt,
+  );
 };

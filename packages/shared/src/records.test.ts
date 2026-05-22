@@ -4,6 +4,7 @@ import {
   createManualRecord,
   createPhotoRecord,
   getBristolLabel,
+  markRecordSynced,
   softDeleteRecord,
   summarizeTendency,
   updateManualRecord,
@@ -37,6 +38,9 @@ describe("record domain helpers", () => {
     expect(record.photoRetention).toBe("no_upload");
     expect(record.userEdited).toBe(true);
     expect(record.aiExplanation).toBe("");
+    expect(record.deviceId).toBe("guest-device");
+    expect(record.syncStatus).toBe("pending");
+    expect(record.lastSyncedAt).toBeNull();
   });
 
   it("creates a local photo record with explicit retention", () => {
@@ -84,6 +88,8 @@ describe("record domain helpers", () => {
     expect(updated.color).toBe("深棕");
     expect(updated.notes).toBe("今天喝水少");
     expect(updated.habits).toEqual(["饮水较少"]);
+    expect(updated.syncStatus).toBe("pending");
+    expect(updated.lastSyncedAt).toBeNull();
     expect(updated.updatedAt >= record.updatedAt).toBe(true);
   });
 
@@ -101,5 +107,23 @@ describe("record domain helpers", () => {
     expect(deleted.id).toBe(record.id);
     expect(deleted.deletedAt).not.toBeNull();
     expect(deleted.updatedAt).toBe(deleted.deletedAt);
+    expect(deleted.syncStatus).toBe("pending");
+    expect(deleted.lastSyncedAt).toBeNull();
+  });
+
+  it("marks a record as synced without changing its update timestamp", () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T10:00:00.000Z",
+      notes: "",
+      habits: [],
+    });
+
+    const synced = markRecordSynced(record, "2026-05-22T01:00:00.000Z");
+
+    expect(synced.syncStatus).toBe("synced");
+    expect(synced.lastSyncedAt).toBe("2026-05-22T01:00:00.000Z");
+    expect(synced.updatedAt).toBe(record.updatedAt);
   });
 });

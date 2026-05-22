@@ -1,4 +1,4 @@
-import type { BowelRecord, BristolType, HabitTag, PhotoRetention, RecordInputType, StoolTendency } from "./records";
+import type { BowelRecord, BristolType, HabitTag, PhotoRetention, RecordInputType, StoolTendency, SyncStatus } from "./records";
 
 export type ValidationResult = { valid: true } | { valid: false; errors: string[] };
 
@@ -6,12 +6,13 @@ const BRISTOL_TYPES = new Set<BristolType>([1, 2, 3, 4, 5, 6, 7]);
 const INPUT_TYPES = new Set<RecordInputType>(["photo", "manual"]);
 const TENDENCIES = new Set<StoolTendency>(["偏干", "正常", "偏稀", "需留意"]);
 const PHOTO_RETENTIONS = new Set<PhotoRetention>(["no_upload", "delete_after_analysis", "keep_for_history"]);
+const SYNC_STATUSES = new Set<SyncStatus>(["pending", "synced", "failed"]);
 const HABIT_TAGS = new Set<HabitTag>(["饮水充足", "饮水较少", "辛辣", "油腻", "蔬果", "运动", "熬夜", "压力"]);
 
-const REQUIRED_STRINGS: Array<keyof BowelRecord> = ["id", "userId", "color", "shape"];
+const REQUIRED_STRINGS: Array<keyof BowelRecord> = ["id", "userId", "color", "shape", "deviceId"];
 const DATE_FIELDS: Array<keyof BowelRecord> = ["recordedAt", "createdAt", "updatedAt"];
 const OPTIONAL_STRINGS: Array<keyof BowelRecord> = ["aiExplanation", "notes"];
-const NULLABLE_STRINGS: Array<keyof BowelRecord> = ["photoLocalUri", "photoRemoteKey", "deletedAt"];
+const NULLABLE_STRINGS: Array<keyof BowelRecord> = ["photoLocalUri", "photoRemoteKey", "deletedAt", "lastSyncedAt"];
 
 export function validateBowelRecord(value: unknown): ValidationResult {
   const errors: string[] = [];
@@ -63,6 +64,14 @@ export function validateBowelRecord(value: unknown): ValidationResult {
 
   if (!PHOTO_RETENTIONS.has(value.photoRetention as PhotoRetention)) {
     errors.push("photoRetention must be a known photo retention policy");
+  }
+
+  if (!SYNC_STATUSES.has(value.syncStatus as SyncStatus)) {
+    errors.push("syncStatus must be a known sync status");
+  }
+
+  if (value.lastSyncedAt !== null && !isValidDateString(value.lastSyncedAt)) {
+    errors.push("lastSyncedAt must be a valid date string or null");
   }
 
   if (typeof value.confidence !== "number" || Number.isNaN(value.confidence) || value.confidence < 0 || value.confidence > 1) {

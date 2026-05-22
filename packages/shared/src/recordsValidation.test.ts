@@ -67,4 +67,17 @@ describe("validateBowelRecord", () => {
       errors: ["habits must contain only known habit tags"],
     });
   });
+
+  it("rejects invalid sync metadata", () => {
+    const result = validateBowelRecord({
+      ...validRecord(),
+      syncStatus: "done",
+      lastSyncedAt: "not-a-date",
+    });
+
+    expect(result).toEqual({
+      valid: false,
+      errors: ["syncStatus must be a known sync status", "lastSyncedAt must be a valid date string or null"],
+    });
+  });
 });

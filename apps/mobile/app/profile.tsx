@@ -11,6 +11,7 @@ export default function ProfileScreen() {
   const visibleRecords = useRecordsStore((state) => state.visibleRecords());
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
   const mergeRemoteRecords = useRecordsStore((state) => state.mergeRemoteRecords);
+  const markRecordsSynced = useRecordsStore((state) => state.markRecordsSynced);
   const [apiStatus, setApiStatus] = useState("未检查");
   const [syncStatus, setSyncStatus] = useState("未同步");
   const [pullStatus, setPullStatus] = useState("未拉取");
@@ -28,7 +29,9 @@ export default function ProfileScreen() {
   const uploadVisibleRecords = async () => {
     setSyncStatus("上传中...");
     try {
-      await Promise.all(visibleRecords.map((record) => uploadRecord(record)));
+      const syncedAt = new Date().toISOString();
+      const uploadedRecords = await Promise.all(visibleRecords.map((record) => uploadRecord({ ...record, syncStatus: "synced", lastSyncedAt: syncedAt })));
+      await markRecordsSynced(uploadedRecords, syncedAt);
       setSyncStatus(`已上传 ${visibleRecords.length} 条到开发 API`);
     } catch {
       setSyncStatus("上传失败，请确认 API 地址和服务状态");

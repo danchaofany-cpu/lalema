@@ -6,6 +6,8 @@ export type StoolTendency = "偏干" | "正常" | "偏稀" | "需留意";
 
 export type PhotoRetention = "no_upload" | "delete_after_analysis" | "keep_for_history";
 
+export type SyncStatus = "pending" | "synced" | "failed";
+
 export type HabitTag =
   | "饮水充足"
   | "饮水较少"
@@ -33,10 +35,15 @@ export type BowelRecord = {
   photoRetention: PhotoRetention;
   notes: string;
   habits: HabitTag[];
+  deviceId: string;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
 };
+
+export const DEFAULT_DEVICE_ID = "guest-device";
 
 export type CreateManualRecordInput = {
   bristolType: BristolType;
@@ -44,6 +51,7 @@ export type CreateManualRecordInput = {
   recordedAt: string;
   notes: string;
   habits: HabitTag[];
+  deviceId?: string;
 };
 
 export type CreatePhotoRecordInput = CreateManualRecordInput & {
@@ -99,6 +107,9 @@ export const createManualRecord = (input: CreateManualRecordInput): BowelRecord 
     photoRetention: "no_upload",
     notes: input.notes,
     habits: input.habits,
+    deviceId: input.deviceId ?? DEFAULT_DEVICE_ID,
+    syncStatus: "pending",
+    lastSyncedAt: null,
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -130,6 +141,8 @@ export const updateManualRecord = (record: BowelRecord, input: UpdateManualRecor
     notes: input.notes,
     habits: input.habits,
     userEdited: true,
+    syncStatus: "pending",
+    lastSyncedAt: null,
     updatedAt: new Date().toISOString(),
   };
 };
@@ -139,7 +152,17 @@ export const softDeleteRecord = (record: BowelRecord): BowelRecord => {
 
   return {
     ...record,
+    syncStatus: "pending",
+    lastSyncedAt: null,
     updatedAt: now,
     deletedAt: now,
+  };
+};
+
+export const markRecordSynced = (record: BowelRecord, syncedAt = new Date().toISOString()): BowelRecord => {
+  return {
+    ...record,
+    syncStatus: "synced",
+    lastSyncedAt: syncedAt,
   };
 };
