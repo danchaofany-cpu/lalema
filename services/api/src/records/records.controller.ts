@@ -12,22 +12,22 @@ export class RecordsController {
   constructor(@Inject(RecordsService) private readonly recordsService: RecordsService) {}
 
   @Get()
-  list(@Query() query: RecordsListQuery): BowelRecord[] {
+  list(@Query() query: RecordsListQuery): Promise<BowelRecord[]> {
     return this.recordsService.list(this.parseListFilters(query));
   }
 
   @Post()
-  create(@Body() record: unknown): BowelRecord {
+  create(@Body() record: unknown): Promise<BowelRecord> {
     return this.recordsService.upsert(this.parseRecord(record));
   }
 
   @Patch(":id")
-  update(@Param("id") id: string, @Body() record: unknown): BowelRecord {
+  update(@Param("id") id: string, @Body() record: unknown): Promise<BowelRecord> {
     return this.recordsService.upsert({ ...this.parseRecord(record), id });
   }
 
   @Delete(":id")
-  remove(@Param("id") id: string): BowelRecord | null {
+  remove(@Param("id") id: string): Promise<BowelRecord | null> {
     return this.recordsService.softDelete(id);
   }
 

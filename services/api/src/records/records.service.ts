@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { BowelRecord } from "@lalema/shared";
-import { JsonRecordsRepository, type RecordsRepository } from "./records.repository";
+import { createRecordsRepositoryFromEnv, JsonRecordsRepository, type RecordsRepository } from "./records.repository";
 
 export type RecordsListFilters = {
   userId?: string;
@@ -11,29 +11,31 @@ export type RecordsListFilters = {
 export class RecordsService {
   private readonly records = new Map<string, BowelRecord>();
   private readonly repository: RecordsRepository;
+  private readonly ready: Promise<void>;
 
-  constructor(repository: RecordsRepository | string = new JsonRecordsRepository()) {
+  constructor(repository: RecordsRepository | string = createRecordsRepositoryFromEnv()) {
     const resolvedRepository = typeof repository === "string" ? new JsonRecordsRepository(repository) : repository;
     this.repository = resolvedRepository;
-    for (const record of resolvedRepository.load()) {
-      this.records.set(record.id, record);
-    }
+    this.ready = this.load();
   }
 
-  list(filters: RecordsListFilters = {}): BowelRecord[] {
+  async list(filters: RecordsListFilters = {}): Promise<BowelRecord[]> {
+    await this.ready;
     return Array.from(this.records.values())
       .filter((record) => !filters.userId || record.userId === filters.userId)
       .filter((record) => !filters.deviceId || record.deviceId === filters.deviceId)
       .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
   }
 
-  upsert(record: BowelRecord): BowelRecord {
+  async upsert(record: BowelRecord): Promise<BowelRecord> {
+    await this.ready;
     this.records.set(record.id, record);
-    this.flush();
+    await this.flush();
     return record;
   }
 
-  softDelete(id: string): BowelRecord | null {
+  async softDelete(id: string): Promise<BowelRecord | null> {
+    await this.ready;
     const existing = this.records.get(id);
     if (!existing) {
       return null;
@@ -46,11 +48,17 @@ export class RecordsService {
       deletedAt: now,
     };
     this.records.set(id, deleted);
-    this.flush();
+    await this.flush();
     return deleted;
   }
 
-  private flush() {
-    this.repository.save(this.list());
+  private async load() {
+    for (const record of await this.repository.load()) {
+      this.records.set(record.id, record);
+    }
+  }
+
+  private async flush() {
+    await this.repository.save(await this.list());
   }
 }

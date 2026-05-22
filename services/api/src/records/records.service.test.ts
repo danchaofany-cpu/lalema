@@ -23,7 +23,7 @@ describe("RecordsService", () => {
     }
   });
 
-  it("restores records from the same storage file across service instances", () => {
+  it("restores records from the same storage file across service instances", async () => {
     const storagePath = createTempStoragePath();
     const record = createManualRecord({
       bristolType: 4,
@@ -33,12 +33,12 @@ describe("RecordsService", () => {
       habits: [],
     });
 
-    new RecordsService(storagePath).upsert(record);
+    await new RecordsService(storagePath).upsert(record);
 
-    expect(new RecordsService(storagePath).list()).toEqual([record]);
+    await expect(new RecordsService(storagePath).list()).resolves.toEqual([record]);
   });
 
-  it("persists soft deletes across service instances", () => {
+  it("persists soft deletes across service instances", async () => {
     const storagePath = createTempStoragePath();
     const record = createManualRecord({
       bristolType: 4,
@@ -49,9 +49,9 @@ describe("RecordsService", () => {
     });
 
     const service = new RecordsService(storagePath);
-    service.upsert(record);
-    const deleted = service.softDelete(record.id);
+    await service.upsert(record);
+    const deleted = await service.softDelete(record.id);
 
-    expect(new RecordsService(storagePath).list()[0]).toEqual(deleted);
+    expect((await new RecordsService(storagePath).list())[0]).toEqual(deleted);
   });
 });

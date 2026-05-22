@@ -49,6 +49,14 @@ npm run api
 LALEMA_RECORDS_FILE=runtime/dev-records.json npm run api
 ```
 
+如需使用 PostgreSQL：
+
+```bash
+DATABASE_URL=postgres://user:password@host:5432/db npm run api
+```
+
+未设置 `DATABASE_URL` 时，API 会继续使用本地 JSON 存储。
+
 启动 Admin 开发后台：
 
 ```bash
