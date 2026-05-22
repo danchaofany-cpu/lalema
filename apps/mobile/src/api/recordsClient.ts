@@ -22,3 +22,18 @@ export const uploadRecord = async (record: BowelRecord, apiBaseUrl?: string): Pr
 
   return (await response.json()) as BowelRecord;
 };
+
+export const fetchRecords = async (apiBaseUrl?: string): Promise<BowelRecord[]> => {
+  const response = await fetch(`${getApiBaseUrl(apiBaseUrl)}/records`);
+
+  if (!response.ok) {
+    throw new Error(`Records fetch failed with status ${response.status}`);
+  }
+
+  const records = (await response.json()) as BowelRecord[];
+  if (!Array.isArray(records)) {
+    throw new Error("Records fetch returned an invalid payload");
+  }
+
+  return records;
+};

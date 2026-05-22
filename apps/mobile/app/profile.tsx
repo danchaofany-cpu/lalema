@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
-import { uploadRecord } from "../src/api/recordsClient";
+import { fetchRecords, uploadRecord } from "../src/api/recordsClient";
 import { getApiHealth } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -10,8 +10,10 @@ export default function ProfileScreen() {
   const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
   const visibleRecords = useRecordsStore((state) => state.visibleRecords());
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
+  const mergeRemoteRecords = useRecordsStore((state) => state.mergeRemoteRecords);
   const [apiStatus, setApiStatus] = useState("未检查");
   const [syncStatus, setSyncStatus] = useState("未同步");
+  const [pullStatus, setPullStatus] = useState("未拉取");
 
   const checkApi = async () => {
     setApiStatus("检查中...");
@@ -30,6 +32,17 @@ export default function ProfileScreen() {
       setSyncStatus(`已上传 ${visibleRecords.length} 条到开发 API`);
     } catch {
       setSyncStatus("上传失败，请确认 API 地址和服务状态");
+    }
+  };
+
+  const pullRemoteRecords = async () => {
+    setPullStatus("拉取中...");
+    try {
+      const remoteRecords = await fetchRecords();
+      const mergedCount = await mergeRemoteRecords(remoteRecords);
+      setPullStatus(`已从开发 API 拉取 ${mergedCount} 条`);
+    } catch {
+      setPullStatus("拉取失败，请确认 API 地址和服务状态");
     }
   };
 
@@ -66,8 +79,12 @@ export default function ProfileScreen() {
         <Text style={styles.cardTitle}>本地数据</Text>
         <Text style={styles.body}>当前删除为本机软删除。账号删除、云端删除和远程原图删除会在同步阶段实现。</Text>
         <Text style={styles.body}>开发同步：{syncStatus}</Text>
+        <Text style={styles.body}>开发拉取：{pullStatus}</Text>
         <Pressable onPress={() => void uploadVisibleRecords()} style={styles.secondaryButton}>
           <Text style={styles.secondaryText}>上传本机记录到开发 API</Text>
+        </Pressable>
+        <Pressable onPress={() => void pullRemoteRecords()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryText}>从开发 API 拉取记录</Text>
         </Pressable>
         <Pressable onPress={clearAllRecords} style={styles.deleteButton}>
           <Text style={styles.deleteText}>清空本机记录</Text>

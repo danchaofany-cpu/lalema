@@ -1,5 +1,5 @@
 import type { BowelRecord, CreateManualRecordInput, CreatePhotoRecordInput, UpdateManualRecordInput } from "@lalema/shared";
-import { createManualRecord, createPhotoRecord, softDeleteRecord, updateManualRecord } from "@lalema/shared";
+import { createManualRecord, createPhotoRecord, mergeBowelRecords, softDeleteRecord, updateManualRecord } from "@lalema/shared";
 import { create } from "zustand";
 import { listRecords, softDeleteAllRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
 
@@ -12,6 +12,7 @@ type RecordsState = {
   updateManualRecord: (id: string, input: UpdateManualRecordInput) => BowelRecord | null;
   deleteRecord: (id: string) => BowelRecord | null;
   clearAllRecords: () => void;
+  mergeRemoteRecords: (records: BowelRecord[]) => Promise<number>;
   latestRecord: () => BowelRecord | null;
   visibleRecords: () => BowelRecord[];
   findRecord: (id: string) => BowelRecord | null;
@@ -72,6 +73,12 @@ export const useRecordsStore = create<RecordsState>((set, get) => ({
       records: state.records.map((record) => (record.deletedAt === null ? { ...record, updatedAt: now, deletedAt: now } : record)),
     }));
     void softDeleteAllRecords(now);
+  },
+  mergeRemoteRecords: async (remoteRecords) => {
+    const mergedRecords = mergeBowelRecords(get().records, remoteRecords);
+    set({ records: mergedRecords });
+    await Promise.all(mergedRecords.map((record) => upsertRecord(record)));
+    return remoteRecords.length;
   },
   latestRecord: () => {
     return get().visibleRecords()[0] ?? null;

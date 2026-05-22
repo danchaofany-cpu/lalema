@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { createManualRecord } from "@lalema/shared";
@@ -7,8 +10,13 @@ import { AppModule } from "../app.module";
 
 describe("RecordsController", () => {
   let app: INestApplication;
+  let tempDir: string;
+  const originalRecordsFile = process.env.LALEMA_RECORDS_FILE;
 
   beforeAll(async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "lalema-records-controller-"));
+    process.env.LALEMA_RECORDS_FILE = join(tempDir, "records.json");
+
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -19,6 +27,12 @@ describe("RecordsController", () => {
 
   afterAll(async () => {
     await app.close();
+    if (originalRecordsFile === undefined) {
+      delete process.env.LALEMA_RECORDS_FILE;
+    } else {
+      process.env.LALEMA_RECORDS_FILE = originalRecordsFile;
+    }
+    rmSync(tempDir, { recursive: true, force: true });
   });
 
   it("creates, lists, and soft deletes records", async () => {
