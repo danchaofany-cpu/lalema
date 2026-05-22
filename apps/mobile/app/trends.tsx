@@ -1,9 +1,13 @@
 import { buildSevenDayTrends, type BristolType } from "@lalema/shared";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Card, PageHeader, Pill, SectionTitle } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
-import { colors, spacing } from "../src/theme";
+import { colors, radii, spacing } from "../src/theme";
 
 const bristolTypes: BristolType[] = [1, 2, 3, 4, 5, 6, 7];
+type DisplayColor = "黄色" | "黄褐色" | "深棕色" | "偏绿";
+
+const colorOptions: DisplayColor[] = ["黄色", "黄褐色", "深棕色", "偏绿"];
 
 const timeLabel = {
   morning: "早上",
@@ -15,15 +19,17 @@ const timeLabel = {
 export default function TrendsScreen() {
   const records = useRecordsStore((state) => state.visibleRecords());
   const trends = buildSevenDayTrends(records);
-  const topType = bristolTypes.reduce((best, type) => (trends.bristolDistribution[type] > trends.bristolDistribution[best] ? type : best), 4);
-  const topTime = Object.entries(trends.timeOfDayDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] as keyof typeof timeLabel;
   const total = Math.max(trends.total, 1);
+  const hasEnoughData = records.length >= 5;
+  const topType = bristolTypes.reduce((best, type) => (trends.bristolDistribution[type] > trends.bristolDistribution[best] ? type : best), 4);
+  const topTimeKey = Object.entries(trends.timeOfDayDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] as keyof typeof timeLabel | undefined;
+  const topColor = mostCommon(records.map((record) => record.color)) ?? "暂无";
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll}>
-      <View style={styles.header}>
-        <Text style={styles.title}>近 7 天趋势</Text>
-        <Text style={styles.subtitle}>看看最近的记录规律</Text>
+    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <View style={styles.headerRow}>
+        <PageHeader title="趋势" subtitle="最近有没有变化" />
+        <Pill tone="neutral">轻量观察</Pill>
       </View>
 
       <View style={styles.segment}>
@@ -32,140 +38,136 @@ export default function TrendsScreen() {
         <Text style={styles.segmentText}>近 30 天</Text>
       </View>
 
-      <View style={styles.card}>
-        <View style={styles.overviewRow}>
-          <View>
-            <Text style={styles.cardTitle}>本周概览</Text>
-            <Text style={styles.summaryTitle}>{trends.total > 0 ? "这周记录较规律" : "还没有形成趋势"}</Text>
-            <Text style={styles.summaryText}>{trends.summary}</Text>
+      {!hasEnoughData ? (
+        <Card style={styles.emptyCard}>
+          <View style={styles.emptyMark}>
+            <View style={styles.emptyLine} />
+            <View style={[styles.emptyLine, styles.emptyLineShort]} />
           </View>
-          <Text style={styles.mascot}>⌣</Text>
-        </View>
-        <View style={styles.metricRow}>
-          <View style={styles.metric}>
-            <Text style={styles.metricValue}>{trends.total} 次</Text>
-            <Text style={styles.metricLabel}>记录总数</Text>
+          <Text style={styles.emptyTitle}>记录还不多</Text>
+          <Text style={styles.emptyText}>继续记录几天后更容易看出规律。</Text>
+          <View style={styles.softDots}>
+            {Array.from({ length: 7 }, (_, index) => (
+              <View key={index} style={[styles.softDot, index < records.length && styles.softDotActive]} />
+            ))}
           </View>
-          <View style={styles.metric}>
-            <Text style={styles.metricValue}>{topType} 型为主</Text>
-            <Text style={styles.metricLabel}>最常见类型</Text>
-          </View>
-          <View style={styles.metric}>
-            <Text style={styles.metricValue}>{timeLabel[topTime] ?? "暂无"}</Text>
-            <Text style={styles.metricLabel}>常见时段</Text>
-          </View>
-        </View>
-      </View>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <SectionTitle title="概览" action="近 7 天" />
+            <View style={styles.metricGrid}>
+              <Metric label="记录次数" value={`${trends.total} 次`} />
+              <Metric label="常见类型" value={`${topType} 型`} />
+              <Metric label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} />
+            </View>
+          </Card>
 
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle}>排便频率</Text>
-          <Text style={styles.inlineHint}>近 7 天共记录 <Text style={styles.greenStrong}>{trends.total} 次</Text></Text>
-        </View>
-        <View style={styles.barChart}>
-          {Array.from({ length: 7 }, (_, index) => {
-            const count = index === 3 ? Math.min(2, trends.total) : index < trends.total ? 1 : 0;
-            return (
-              <View key={index} style={styles.barItem}>
-                <Text style={styles.barCount}>{count}</Text>
-                <View style={[styles.bar, count === 0 && styles.emptyBar, { height: 18 + count * 28 }]} />
-                <Text style={styles.barLabel}>{index === 6 ? "今天" : `5/${16 + index}`}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
+          <Card>
+            <SectionTitle title="Bristol 类型分布" action={`以 ${topType} 型为主`} />
+            <View style={styles.distributionList}>
+              {bristolTypes.map((type) => {
+                const value = trends.bristolDistribution[type];
+                const percent = Math.round((value / total) * 100);
+                return <DistributionRow key={type} label={`${type} 型`} percent={percent} active={type === topType} />;
+              })}
+            </View>
+          </Card>
 
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle}>Bristol 类型分布</Text>
-          <Text style={styles.inlineHint}>以 <Text style={styles.greenStrong}>{topType} 型</Text> 为主</Text>
-        </View>
-        <View style={styles.distributionRow}>
-          <View style={styles.donut}>
-            <Text style={styles.donutText}>{topType}型{"\n"}{Math.round((trends.bristolDistribution[topType] / total) * 100)}%</Text>
-          </View>
-          <View style={styles.distributionList}>
-            {bristolTypes.map((type) => {
-              const value = trends.bristolDistribution[type];
-              const percent = Math.round((value / total) * 100);
-              return (
-                <View key={type} style={styles.distRow}>
-                  <Text style={styles.distLabel}>{type} 型</Text>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${percent}%` }]} />
+          <Card>
+            <SectionTitle title="颜色变化" action={`最近以${topColor}为主`} />
+            <View style={styles.colorRow}>
+              {colorOptions.map((color) => {
+                const count = records.filter((record) => record.color === color).length;
+                const active = color === topColor;
+                return (
+                  <View key={color} style={[styles.colorChip, active && styles.colorChipActive]}>
+                    <View style={[styles.colorDot, colorDotStyle(color)]} />
+                    <Text style={[styles.colorText, active && styles.colorTextActive]}>{color}</Text>
+                    <Text style={styles.colorCount}>{count} 次</Text>
                   </View>
-                  <Text style={styles.percent}>{percent}%</Text>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      </View>
+                );
+              })}
+            </View>
+          </Card>
 
-      <View style={styles.twoColumn}>
-        <View style={styles.smallCard}>
-          <Text style={styles.smallTitle}>常见记录时段</Text>
-          <Text style={styles.bigGreen}>{timeLabel[topTime] ?? "暂无"}</Text>
-          <Text style={styles.summaryText}>记录多集中在早上 7:00-9:00</Text>
-        </View>
-        <View style={styles.smallCard}>
-          <Text style={styles.smallTitle}>颜色变化</Text>
-          <Text style={styles.bigGreen}>黄褐色</Text>
-          <Text style={styles.summaryText}>最近以日常色为主</Text>
-        </View>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>生活习惯关联提示</Text>
-        <Text style={styles.tipText}>最近偏干，可能和饮水少有关。可以试着多补充水分，让肠道更轻松。</Text>
-        <View style={styles.habitRow}>
-          <Text style={styles.habitActive}>💧 饮水少</Text>
-          <Text style={styles.habit}>🌶 辛辣</Text>
-          <Text style={styles.habit}>🌙 熬夜</Text>
-          <Text style={styles.habit}>🏃 运动</Text>
-        </View>
-      </View>
+          <Card>
+            <SectionTitle title="最近 7 天" action="小概览" />
+            <View style={styles.weekLine}>
+              {Array.from({ length: 7 }, (_, index) => {
+                const active = index < trends.total;
+                return <View key={index} style={[styles.weekTick, active && styles.weekTickActive]} />;
+              })}
+            </View>
+            <Text style={styles.helperText}>{trends.summary}</Text>
+          </Card>
+        </>
+      )}
     </ScrollView>
   );
 }
 
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.metric}>
+      <Text style={styles.metricValue}>{value}</Text>
+      <Text style={styles.metricLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function DistributionRow({ label, percent, active }: { label: string; percent: number; active: boolean }) {
+  return (
+    <View style={styles.distRow}>
+      <Text style={styles.distLabel}>{label}</Text>
+      <View style={styles.track}>
+        <View style={[styles.fill, active && styles.fillActive, { width: `${percent}%` }]} />
+      </View>
+      <Text style={styles.percent}>{percent}%</Text>
+    </View>
+  );
+}
+
+function mostCommon<T extends string>(values: T[]) {
+  const counts = new Map<T, number>();
+  values.forEach((value) => counts.set(value, (counts.get(value) ?? 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+function colorDotStyle(color: DisplayColor) {
+  if (color === "黄色") return { backgroundColor: colors.yellow };
+  if (color === "深棕色") return { backgroundColor: colors.brown };
+  if (color === "偏绿") return { backgroundColor: colors.primary };
+  return { backgroundColor: "#B68B54" };
+}
+
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: colors.background,
-    gap: spacing.lg,
-    padding: spacing.lg,
-    paddingBottom: 104,
-    paddingTop: 70,
-  },
   scroll: {
     backgroundColor: colors.background,
     flex: 1,
   },
-  header: {
-    alignItems: "center",
+  screen: {
+    gap: spacing.lg,
+    padding: spacing.lg,
+    paddingBottom: 112,
+    paddingTop: 62,
   },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "900",
-  },
-  subtitle: {
-    color: colors.muted,
-    fontSize: 15,
-    marginTop: spacing.xs,
+  headerRow: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   segment: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
-    padding: 3,
+    padding: 4,
   },
   segmentActive: {
     backgroundColor: colors.primaryMuted,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     color: colors.primaryDark,
     flex: 1,
     fontSize: 15,
@@ -180,58 +182,65 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     textAlign: "center",
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    gap: spacing.md,
-    padding: spacing.lg,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  cardTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  overviewRow: {
+  emptyCard: {
     alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
+    gap: spacing.md,
+    paddingVertical: spacing.xxl,
   },
-  summaryTitle: {
+  emptyMark: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 32,
+    gap: spacing.xs,
+    padding: spacing.lg,
+  },
+  emptyLine: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    height: 4,
+    width: 46,
+  },
+  emptyLineShort: {
+    width: 30,
+  },
+  emptyTitle: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "900",
-    marginTop: spacing.md,
   },
-  summaryText: {
+  emptyText: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: spacing.xs,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
   },
-  mascot: {
-    color: colors.brown,
-    fontSize: 64,
+  softDots: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
-  metricRow: {
+  softDot: {
+    backgroundColor: colors.border,
+    borderRadius: 5,
+    height: 10,
+    width: 10,
+  },
+  softDotActive: {
+    backgroundColor: colors.primary,
+  },
+  metricGrid: {
     flexDirection: "row",
     gap: spacing.md,
+    marginTop: spacing.lg,
   },
   metric: {
-    backgroundColor: "#FBFAF7",
-    borderRadius: 14,
+    backgroundColor: colors.surfaceSoft,
+    borderRadius: radii.md,
     flex: 1,
     padding: spacing.md,
   },
   metricValue: {
     color: colors.primaryDark,
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: "900",
   },
   metricLabel: {
@@ -239,134 +248,97 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: spacing.xs,
   },
-  inlineHint: {
-    color: colors.muted,
-    fontSize: 13,
-  },
-  greenStrong: {
-    color: colors.primary,
-    fontWeight: "900",
-  },
-  barChart: {
-    alignItems: "flex-end",
-    flexDirection: "row",
-    height: 116,
-    justifyContent: "space-between",
-  },
-  barItem: {
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  barCount: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  bar: {
-    backgroundColor: colors.primary,
-    borderRadius: 999,
-    width: 14,
-  },
-  emptyBar: {
-    backgroundColor: "#D8D8D8",
-  },
-  barLabel: {
-    color: colors.muted,
-    fontSize: 12,
-  },
-  distributionRow: {
-    flexDirection: "row",
-    gap: spacing.lg,
-  },
-  donut: {
-    alignItems: "center",
-    borderColor: colors.primary,
-    borderRadius: 72,
-    borderWidth: 18,
-    height: 132,
-    justifyContent: "center",
-    width: 132,
-  },
-  donutText: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: "900",
-    textAlign: "center",
-  },
   distributionList: {
-    flex: 1,
-    gap: spacing.sm,
+    gap: spacing.md,
+    marginTop: spacing.lg,
   },
   distRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   distLabel: {
     color: colors.text,
-    fontSize: 12,
-    width: 34,
+    fontSize: 14,
+    fontWeight: "700",
+    width: 42,
   },
   track: {
-    backgroundColor: "#F4F0EA",
-    borderRadius: 999,
+    backgroundColor: colors.surfaceSoft,
+    borderRadius: radii.pill,
     flex: 1,
-    height: 10,
+    height: 8,
   },
   fill: {
+    backgroundColor: colors.border,
+    borderRadius: radii.pill,
+    height: 8,
+  },
+  fillActive: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
-    height: 10,
   },
   percent: {
     color: colors.muted,
-    fontSize: 12,
-    width: 34,
+    fontSize: 13,
+    textAlign: "right",
+    width: 38,
   },
-  twoColumn: {
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  smallCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    flex: 1,
-    padding: spacing.lg,
-  },
-  smallTitle: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "900",
-  },
-  bigGreen: {
-    color: colors.primary,
-    fontSize: 20,
-    fontWeight: "900",
-    marginTop: spacing.md,
-  },
-  tipText: {
-    color: colors.text,
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  habitRow: {
+  colorRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.sm,
+    gap: spacing.md,
+    marginTop: spacing.lg,
   },
-  habitActive: {
-    backgroundColor: colors.blueMuted,
-    borderRadius: 12,
-    color: colors.blue,
-    fontSize: 13,
-    fontWeight: "800",
-    padding: spacing.sm,
+  colorChip: {
+    alignItems: "center",
+    backgroundColor: colors.surfaceSoft,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    minWidth: "45%",
+    padding: spacing.md,
   },
-  habit: {
-    backgroundColor: "#FBFAF7",
-    borderRadius: 12,
+  colorChipActive: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
+  },
+  colorDot: {
+    borderRadius: 10,
+    height: 20,
+    marginBottom: spacing.sm,
+    width: 20,
+  },
+  colorText: {
     color: colors.text,
-    fontSize: 13,
-    padding: spacing.sm,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  colorTextActive: {
+    color: colors.primaryDark,
+  },
+  colorCount: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: spacing.xs,
+  },
+  weekLine: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+  },
+  weekTick: {
+    backgroundColor: colors.border,
+    borderRadius: radii.pill,
+    flex: 1,
+    height: 6,
+  },
+  weekTickActive: {
+    backgroundColor: colors.primary,
+  },
+  helperText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: spacing.lg,
   },
 });

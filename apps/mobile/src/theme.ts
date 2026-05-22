@@ -1,14 +1,15 @@
 export const colors = {
-  background: "#FBF8F2",
-  surface: "#FFFFFF",
-  surfaceSoft: "#F7FBF1",
-  text: "#222426",
-  muted: "#73777F",
-  subtle: "#A4A7AD",
-  border: "#E9E2D8",
-  primary: "#4DAF44",
-  primaryDark: "#2F8C32",
-  primaryMuted: "#EAF6DF",
+  background: "#F7F3EC",
+  surface: "#FFFCF7",
+  surfacePure: "#FFFFFF",
+  surfaceSoft: "#F9F5EF",
+  text: "#25282B",
+  muted: "#858B92",
+  subtle: "#B1B5BA",
+  border: "#EEEAE4",
+  primary: "#43B455",
+  primaryDark: "#2C8F3B",
+  primaryMuted: "#EAF7E5",
   blue: "#4C91E8",
   blueMuted: "#EAF3FF",
   yellow: "#F4C34D",
@@ -27,4 +28,11 @@ export const spacing = {
   lg: 16,
   xl: 24,
   xxl: 32,
+};
+
+export const radii = {
+  sm: 12,
+  md: 18,
+  card: 24,
+  pill: 999,
 };

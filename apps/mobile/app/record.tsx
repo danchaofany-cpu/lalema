@@ -82,7 +82,7 @@ export default function RecordScreen() {
     }
   };
 
-  const runMockAnalysis = async () => {
+  const runPhotoAnalysis = async () => {
     if (!photoLocalUri) {
       setPhotoError("请先拍照或选择一张照片。");
       return;
@@ -161,17 +161,17 @@ export default function RecordScreen() {
           </View>
           <Text style={styles.cardBody}>拍一张便便照片，AI 帮你识别类型、颜色和状态</Text>
           <Pressable onPress={() => void pickImage()} style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>▣ 拍照识别</Text>
+            <Text style={styles.photoButtonText}>拍照识别</Text>
           </Pressable>
           <Text style={styles.privacyHint}>照片仅用于识别，可选择不保存</Text>
         </View>
         <View style={styles.photoArt}>
-          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.photoPreview} /> : <Text style={styles.cameraArt}>▣</Text>}
+          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.photoPreview} /> : <View style={styles.cameraArt} />}
         </View>
       </View>
 
       <Pressable onPress={() => setPrivacyAccepted((value) => !value)} style={styles.retentionRow}>
-        <Text style={styles.shield}>♢</Text>
+        <View style={styles.shield} />
         <Text style={styles.retentionText}>识别后不保存照片</Text>
         <View style={[styles.switchTrack, privacyAccepted && styles.switchTrackActive]}>
           <View style={[styles.switchThumb, privacyAccepted && styles.switchThumbActive]} />
@@ -182,7 +182,7 @@ export default function RecordScreen() {
         <View style={styles.card}>
           <View style={styles.titleRow}>
             <Text style={styles.cardTitle}>AI 识别结果</Text>
-            <Pressable onPress={() => void runMockAnalysis()} style={styles.analyzeButton}>
+            <Pressable onPress={() => void runPhotoAnalysis()} style={styles.analyzeButton}>
               <Text style={styles.analyzeText}>{isAnalyzing ? "识别中" : "重新识别"}</Text>
             </Pressable>
           </View>
@@ -286,7 +286,7 @@ export default function RecordScreen() {
       {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
 
       <Pressable onPress={() => void save()} style={styles.saveButton}>
-        <Text style={styles.saveText}>▣ {isSaving ? "保存中" : "保存记录"}</Text>
+        <Text style={styles.saveText}>{isSaving ? "保存中" : "保存记录"}</Text>
       </Pressable>
     </Screen>
   );
@@ -384,8 +384,11 @@ const styles = StyleSheet.create({
     width: 132,
   },
   cameraArt: {
-    color: colors.primary,
-    fontSize: 58,
+    borderColor: colors.primary,
+    borderRadius: 14,
+    borderWidth: 2,
+    height: 52,
+    width: 64,
   },
   photoPreview: {
     borderRadius: 16,
@@ -401,8 +404,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   shield: {
-    color: colors.primary,
-    fontSize: 28,
+    borderColor: colors.primary,
+    borderRadius: 10,
+    borderWidth: 2,
+    height: 24,
+    width: 20,
   },
   retentionText: {
     color: colors.text,

@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { getApiHealth } from "../src/api/visionClient";
-import { Screen } from "../src/components/Screen";
+import { Card, PageHeader, Pill, SectionTitle } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
-import { colors, spacing } from "../src/theme";
+import { colors, radii, spacing } from "../src/theme";
 
 export default function ProfileScreen() {
   const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
@@ -13,91 +13,95 @@ export default function ProfileScreen() {
   const [reminderEnabled, setReminderEnabled] = useState(true);
 
   const checkApi = async () => {
-    setApiStatus("检查中...");
+    setApiStatus("检查中");
     try {
       const result = await getApiHealth();
-      setApiStatus(`${result.service}: ${result.status}`);
+      setApiStatus(`${result.service} · ${result.status}`);
     } catch {
-      setApiStatus("不可用或未配置");
+      setApiStatus("暂不可用");
     }
   };
 
   return (
-    <Screen>
-      <View style={styles.header}>
-        <Text style={styles.title}>我的</Text>
-        <Text style={styles.subtitle}>安心记录，轻松查看</Text>
+    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <View style={styles.headerRow}>
+        <PageHeader title="我的" subtitle="安心记录，轻松查看" />
+        <Pill tone="green">{visibleCount} 条</Pill>
       </View>
 
-      <View style={styles.profileCard}>
-        <View style={styles.cloud}>
-          <Text style={styles.cloudText}>⌣</Text>
+      <Card style={styles.profileCard}>
+        <View style={styles.profileMark}>
+          <View style={styles.profileMarkFace} />
         </View>
         <View style={styles.profileCopy}>
           <Text style={styles.profileTitle}>匿名设备档案</Text>
-          <Text style={styles.profileLine}>▯ 当前设备本地记录中</Text>
-          <Text style={styles.profileLine}>⌁ 不登录也可以使用</Text>
-          <Text style={styles.profileMeta}>本机记录 {visibleCount} 条 · {deviceId.slice(0, 12)}</Text>
+          <Text style={styles.profileLine}>本地保存，无需登录</Text>
+          <Text style={styles.profileMeta}>设备编号 {deviceId.slice(0, 12)} · 已记录 {visibleCount} 条</Text>
         </View>
-      </View>
+      </Card>
 
-      <View style={styles.group}>
-        <Row icon="◎" color={colors.blue} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
-        <Row icon="AI" color={colors.primary} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态，不替代专业意见" />
-      </View>
-
-      <View style={styles.group}>
-        <Row icon="⇩" color={colors.primary} title="数据导出" body="导出本地记录，方便自己留存" />
-        <Pressable onPress={clearAllRecords} style={styles.row}>
-          <Text style={[styles.rowIcon, { color: colors.danger }]}>⌫</Text>
-          <View style={styles.rowCopy}>
-            <Text style={styles.rowTitle}>清空本地数据</Text>
-            <Text style={styles.rowBody}>删除本机记录前请谨慎确认</Text>
-          </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.group}>
-        <Pressable onPress={() => setReminderEnabled((value) => !value)} style={styles.row}>
-          <Text style={[styles.rowIcon, { color: colors.primary }]}>◴</Text>
-          <View style={styles.rowCopy}>
-            <Text style={styles.rowTitle}>异常趋势提醒设置</Text>
-            <Text style={styles.rowBody}>当最近记录出现明显变化时提醒你留意</Text>
-          </View>
-          <View style={[styles.switchTrack, reminderEnabled && styles.switchTrackActive]}>
-            <View style={[styles.switchThumb, reminderEnabled && styles.switchThumbActive]} />
-          </View>
-        </Pressable>
-        <Pressable onPress={() => void checkApi()} style={styles.row}>
-          <Text style={[styles.rowIcon, { color: colors.blue }]}>i</Text>
-          <View style={styles.rowCopy}>
-            <Text style={styles.rowTitle}>关于拉了吗</Text>
-            <Text style={styles.rowBody}>版本信息、API 状态：{apiStatus}</Text>
-          </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.notice}>
-        <Text style={styles.noticeIcon}>♢</Text>
-        <View style={styles.noticeCopy}>
-          <Text style={styles.noticeTitle}>本产品不做疾病诊断，仅帮助观察身体变化</Text>
-          <Text style={styles.noticeText}>如果你持续感到不适，请结合自身情况及时关注身体状态。</Text>
+      <Card>
+        <SectionTitle title="数据与隐私" />
+        <View style={styles.rowGroup}>
+          <Row tone="blue" title="隐私说明" body="记录默认保存在本机，照片可选择不保存。" />
+          <Row tone="green" title="数据导出" body="导出本地记录，方便自己留存。" />
         </View>
-      </View>
+      </Card>
 
-      <View style={styles.group}>
-        <Row icon="…" color={colors.primary} title="反馈与建议" body="告诉我们你的想法，帮助我们做得更好" />
-      </View>
-    </Screen>
+      <Card>
+        <SectionTitle title="辅助功能" />
+        <View style={styles.rowGroup}>
+          <Row tone="green" title="AI 识别说明" body="拍照辅助填写类型、颜色和状态，结果可以手动修改。" />
+          <Pressable onPress={() => setReminderEnabled((value) => !value)} style={styles.row}>
+            <View style={[styles.rowIcon, styles.greenIcon]}>
+              <View style={styles.smallBell} />
+            </View>
+            <View style={styles.rowCopy}>
+              <Text style={styles.rowTitle}>变化提醒</Text>
+              <Text style={styles.rowBody}>当最近记录明显变化时，提醒你回看一下。</Text>
+            </View>
+            <View style={[styles.switchTrack, reminderEnabled && styles.switchTrackActive]}>
+              <View style={[styles.switchThumb, reminderEnabled && styles.switchThumbActive]} />
+            </View>
+          </Pressable>
+        </View>
+      </Card>
+
+      <Card>
+        <SectionTitle title="观察说明" action="轻量观察，不做诊断" />
+        <View style={styles.noteList}>
+          <Note title="Bristol 类型怎么看" body="1-7 型只是帮助描述形态，连续记录比单次结果更有参考价值。" />
+          <Note title="颜色变化怎么看" body="颜色会受饮食、饮水和作息影响，先看最近几天是否持续变化。" />
+          <Note title="什么时候需要留意" body="如果身体持续不舒服，或记录变化伴随明显不适，建议及时关注自身情况。" />
+        </View>
+      </Card>
+
+      <Card>
+        <SectionTitle title="关于拉了吗" />
+        <Pressable onPress={() => void checkApi()} style={styles.aboutRow}>
+          <Text style={styles.aboutTitle}>服务状态</Text>
+          <Text style={styles.aboutValue}>{apiStatus}</Text>
+        </Pressable>
+        <Text style={styles.aboutText}>顺手记一下身体信号，帮助你用低压力的方式观察近期变化。</Text>
+      </Card>
+
+      <Card style={styles.dangerCard}>
+        <SectionTitle title="本地数据" />
+        <Text style={styles.dangerText}>清空后，本机记录将无法在 App 内恢复。确认前可以先导出。</Text>
+        <Pressable onPress={clearAllRecords} style={styles.dangerButton}>
+          <Text style={styles.dangerButtonText}>清空本地数据</Text>
+        </Pressable>
+      </Card>
+    </ScrollView>
   );
 }
 
-function Row({ icon, color, title, body }: { icon: string; color: string; title: string; body: string }) {
+function Row({ tone, title, body }: { tone: "green" | "blue"; title: string; body: string }) {
   return (
     <View style={styles.row}>
-      <Text style={[styles.rowIcon, { color }]}>{icon}</Text>
+      <View style={[styles.rowIcon, tone === "green" ? styles.greenIcon : styles.blueIcon]}>
+        <View style={tone === "green" ? styles.greenLineIcon : styles.blueLineIcon} />
+      </View>
       <View style={styles.rowCopy}>
         <Text style={styles.rowTitle}>{title}</Text>
         <Text style={styles.rowBody}>{body}</Text>
@@ -107,76 +111,116 @@ function Row({ icon, color, title, body }: { icon: string; color: string; title:
   );
 }
 
+function Note({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={styles.note}>
+      <Text style={styles.noteTitle}>{title}</Text>
+      <Text style={styles.noteBody}>{body}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  header: {
-    alignItems: "center",
+  scroll: {
+    backgroundColor: colors.background,
+    flex: 1,
   },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "900",
+  screen: {
+    gap: spacing.lg,
+    padding: spacing.lg,
+    paddingBottom: 112,
+    paddingTop: 62,
   },
-  subtitle: {
-    color: colors.muted,
-    fontSize: 15,
-    marginTop: spacing.xs,
+  headerRow: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   profileCard: {
     alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 18,
     flexDirection: "row",
-    gap: spacing.xl,
-    padding: spacing.xl,
+    gap: spacing.lg,
   },
-  cloud: {
+  profileMark: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
-    borderRadius: 56,
-    height: 112,
+    borderRadius: 42,
+    height: 84,
     justifyContent: "center",
-    width: 112,
+    width: 84,
   },
-  cloudText: {
-    color: colors.primary,
-    fontSize: 58,
-    fontWeight: "900",
+  profileMarkFace: {
+    borderColor: colors.primary,
+    borderRadius: 18,
+    borderTopWidth: 2,
+    height: 30,
+    width: 38,
   },
   profileCopy: {
     flex: 1,
-    gap: spacing.sm,
   },
   profileTitle: {
     color: colors.text,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: "900",
   },
   profileLine: {
     color: colors.text,
-    fontSize: 16,
+    fontSize: 15,
+    marginTop: spacing.sm,
   },
   profileMeta: {
     color: colors.muted,
     fontSize: 13,
-    marginTop: spacing.sm,
+    lineHeight: 20,
+    marginTop: spacing.xs,
   },
-  group: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    overflow: "hidden",
+  rowGroup: {
+    marginTop: spacing.lg,
   },
   row: {
     alignItems: "center",
-    borderBottomColor: "#EFEAE1",
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
-    gap: spacing.lg,
-    padding: spacing.lg,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
   },
   rowIcon: {
-    fontSize: 28,
-    fontWeight: "900",
-    width: 42,
+    alignItems: "center",
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    width: 36,
+  },
+  greenIcon: {
+    backgroundColor: colors.primaryMuted,
+  },
+  blueIcon: {
+    backgroundColor: colors.blueMuted,
+  },
+  greenLineIcon: {
+    borderColor: colors.primary,
+    borderRadius: 7,
+    borderWidth: 2,
+    height: 14,
+    width: 14,
+  },
+  blueLineIcon: {
+    borderColor: colors.blue,
+    borderRadius: 8,
+    borderWidth: 2,
+    height: 16,
+    width: 16,
+  },
+  smallBell: {
+    borderBottomColor: colors.primary,
+    borderBottomWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    borderWidth: 2,
+    height: 16,
+    width: 14,
   },
   rowCopy: {
     flex: 1,
@@ -184,8 +228,8 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     color: colors.text,
-    fontSize: 18,
-    fontWeight: "900",
+    fontSize: 16,
+    fontWeight: "800",
   },
   rowBody: {
     color: colors.muted,
@@ -193,55 +237,91 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   chevron: {
-    color: colors.muted,
-    fontSize: 34,
+    color: colors.subtle,
+    fontSize: 26,
   },
   switchTrack: {
-    backgroundColor: "#E2E2E2",
-    borderRadius: 999,
-    height: 34,
+    backgroundColor: colors.border,
+    borderRadius: radii.pill,
+    height: 30,
     padding: 3,
-    width: 60,
+    width: 52,
   },
   switchTrackActive: {
     backgroundColor: colors.primary,
   },
   switchThumb: {
-    backgroundColor: colors.surface,
-    borderRadius: 999,
-    height: 28,
-    width: 28,
+    backgroundColor: colors.surfacePure,
+    borderRadius: radii.pill,
+    height: 24,
+    width: 24,
   },
   switchThumbActive: {
-    marginLeft: 26,
+    marginLeft: 22,
   },
-  notice: {
-    alignItems: "center",
-    backgroundColor: colors.primaryMuted,
-    borderColor: "#CBE6B9",
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: spacing.lg,
-    padding: spacing.lg,
+  noteList: {
+    gap: spacing.md,
+    marginTop: spacing.lg,
   },
-  noticeIcon: {
-    color: colors.primary,
-    fontSize: 42,
-    fontWeight: "900",
+  note: {
+    backgroundColor: colors.surfaceSoft,
+    borderRadius: radii.md,
+    padding: spacing.md,
   },
-  noticeCopy: {
-    flex: 1,
+  noteTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "800",
   },
-  noticeTitle: {
-    color: colors.primaryDark,
-    fontSize: 17,
-    fontWeight: "900",
-  },
-  noticeText: {
+  noteBody: {
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
     marginTop: spacing.xs,
+  },
+  aboutRow: {
+    alignItems: "center",
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  aboutTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  aboutValue: {
+    color: colors.muted,
+    fontSize: 14,
+  },
+  aboutText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: spacing.md,
+  },
+  dangerCard: {
+    gap: spacing.md,
+  },
+  dangerText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  dangerButton: {
+    alignSelf: "flex-start",
+    borderColor: colors.danger,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  dangerButtonText: {
+    color: colors.danger,
+    fontSize: 14,
+    fontWeight: "800",
   },
 });
