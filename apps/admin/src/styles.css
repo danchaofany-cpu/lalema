@@ -106,6 +106,14 @@ h2 {
   margin: 20px 0;
 }
 
+.filter-bar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1fr) auto;
+  gap: 16px;
+  align-items: end;
+  margin: 20px 0;
+}
+
 .status-panel {
   display: flex;
   justify-content: space-between;
@@ -254,6 +262,7 @@ h2 {
   }
 
   .topbar,
+  .filter-bar,
   .summary-grid {
     grid-template-columns: 1fr;
   }

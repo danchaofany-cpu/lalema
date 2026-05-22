@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BowelRecord } from "@lalema/shared";
-import { fetchHealth, fetchRecords, type HealthResponse } from "./api";
+import { fetchFilteredRecords, fetchHealth, type HealthResponse } from "./api";
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:3000";
 
@@ -14,6 +14,8 @@ export function App() {
   const [records, setRecords] = useState<BowelRecord[]>([]);
   const [recordsState, setRecordsState] = useState<LoadState>("idle");
   const [recordsError, setRecordsError] = useState("");
+  const [userIdFilter, setUserIdFilter] = useState("");
+  const [deviceIdFilter, setDeviceIdFilter] = useState("");
 
   const visibleRecords = useMemo(() => records.filter((record) => !record.deletedAt), [records]);
   const deletedRecords = records.length - visibleRecords.length;
@@ -37,7 +39,12 @@ export function App() {
     setRecordsState("loading");
     setRecordsError("");
     try {
-      setRecords(await fetchRecords(apiBaseUrl));
+      setRecords(
+        await fetchFilteredRecords(apiBaseUrl, {
+          userId: userIdFilter.trim() || undefined,
+          deviceId: deviceIdFilter.trim() || undefined,
+        }),
+      );
       setRecordsState("ready");
     } catch (error) {
       setRecords([]);
@@ -70,6 +77,20 @@ export function App() {
           />
         </div>
       </header>
+
+      <section className="filter-bar" aria-label="记录过滤">
+        <div className="api-control">
+          <label htmlFor="userIdFilter">用户 ID</label>
+          <input id="userIdFilter" value={userIdFilter} onChange={(event) => setUserIdFilter(event.target.value)} placeholder="guest" />
+        </div>
+        <div className="api-control">
+          <label htmlFor="deviceIdFilter">设备 ID</label>
+          <input id="deviceIdFilter" value={deviceIdFilter} onChange={(event) => setDeviceIdFilter(event.target.value)} placeholder="device_..." />
+        </div>
+        <button type="button" onClick={refreshRecords} disabled={recordsState === "loading"}>
+          应用过滤
+        </button>
+      </section>
 
       <section className="summary-grid" aria-label="API 状态概览">
         <StatusPanel

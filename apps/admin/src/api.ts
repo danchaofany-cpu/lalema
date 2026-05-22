@@ -21,6 +21,22 @@ export async function fetchRecords(apiBaseUrl: string): Promise<BowelRecord[]> {
   return records;
 }
 
+export async function fetchFilteredRecords(apiBaseUrl: string, filters: { userId?: string; deviceId?: string }): Promise<BowelRecord[]> {
+  const query: string[] = [];
+  if (filters.userId) {
+    query.push(`userId=${encodeURIComponent(filters.userId)}`);
+  }
+  if (filters.deviceId) {
+    query.push(`deviceId=${encodeURIComponent(filters.deviceId)}`);
+  }
+  const suffix = query.length > 0 ? `?${query.join("&")}` : "";
+  const records = await requestJson<BowelRecord[]>(apiBaseUrl, `/records${suffix}`);
+  if (!Array.isArray(records)) {
+    throw new Error("Records response is not a list");
+  }
+  return records;
+}
+
 async function requestJson<T>(apiBaseUrl: string, path: string): Promise<T> {
   const baseUrl = apiBaseUrl.trim().replace(/\/+$/, "");
   if (!baseUrl) {
