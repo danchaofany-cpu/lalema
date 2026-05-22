@@ -4,17 +4,21 @@
 
 ## 当前阶段
 
-当前代码只实现第一阶段基础能力：
+当前代码已经覆盖 MVP 骨架和本地开发闭环：
 
 - Expo 移动端工程
-- 手动记录
-- 本地状态
-- 首页、记录、历史、趋势、我的基础页面
+- 手动记录、拍照记录、记录详情编辑和软删除
+- 本机 SQLite 持久化
+- 首页、记录、历史、趋势、我的页面
+- Mock AI 图像识别 API
+- 手动开发同步：移动端上传记录到 API、从 API 拉取并合并记录
 - NestJS 开发 API
-- Admin 开发后台
+- API 本地 JSON 持久化，默认写入 `runtime/records.json`
+- Admin 开发后台，可查看 API 状态和记录列表
 - 共享领域类型
+- 记录校验、趋势统计、同步合并规则测试
 
-AI 识别、后端同步、开发同步和基础后台已经进入开发阶段。生产级账号、数据库持久化、对象存储和运营权限会在后续阶段实现。
+生产级账号、正式数据库、对象存储、后台权限、真实大模型识别和应用商店发布配置会在后续阶段实现。
 
 ## 开发命令
 
@@ -36,6 +40,12 @@ npm run mobile
 npm run api
 ```
 
+如需指定 API 记录文件：
+
+```bash
+LALEMA_RECORDS_FILE=runtime/dev-records.json npm run api
+```
+
 启动 Admin 开发后台：
 
 ```bash
@@ -53,6 +63,12 @@ Mock 识别需要移动端知道 API 地址：
 ```bash
 EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3000 npm run mobile
 ```
+
+开发同步也使用同一个 `EXPO_PUBLIC_API_BASE_URL`。移动端进入“我的”页面后可以：
+
+- 检查 API 状态
+- 上传本机记录到开发 API
+- 从开发 API 拉取记录并合并到本机 SQLite
 
 真机调试时不要用 `127.0.0.1`，改成电脑局域网 IP，例如：
 
