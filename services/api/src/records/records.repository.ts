@@ -56,7 +56,7 @@ export class PostgresRecordsRepository implements RecordsRepository {
 
   async load(): Promise<BowelRecord[]> {
     await this.ensureSchema();
-    const result = await this.client.query("SELECT data FROM bowel_records ORDER BY recorded_at DESC, created_at DESC", []);
+    const result = await this.client.query("SELECT data FROM bowel_records ORDER BY recorded_at DESC, updated_at DESC", []);
     return result.rows
       .map((row) => row.data)
       .filter((value): value is BowelRecord => validateBowelRecord(value).valid);

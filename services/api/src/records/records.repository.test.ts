@@ -33,6 +33,17 @@ describe("PostgresRecordsRepository", () => {
     expect(records).toEqual([record]);
   });
 
+  it("orders loaded rows by columns that exist in the schema", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const client: PostgresQueryable = { query };
+
+    await new PostgresRecordsRepository(client).load();
+
+    const selectSql = query.mock.calls[1]?.[0] as string;
+    expect(selectSql).toContain("ORDER BY recorded_at DESC, updated_at DESC");
+    expect(selectSql).not.toContain("created_at");
+  });
+
   it("upserts records with indexable columns and full JSON data", async () => {
     const record = createManualRecord({
       bristolType: 4,
