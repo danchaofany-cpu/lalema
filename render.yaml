@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: lalema-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: DATABASE_URL
+        sync: false
+      - key: VISION_PROVIDER
+        value: mock
+
