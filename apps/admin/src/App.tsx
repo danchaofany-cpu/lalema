@@ -17,6 +17,8 @@ export function App() {
 
   const visibleRecords = useMemo(() => records.filter((record) => !record.deletedAt), [records]);
   const deletedRecords = records.length - visibleRecords.length;
+  const syncedRecords = useMemo(() => records.filter((record) => record.syncStatus === "synced").length, [records]);
+  const pendingRecords = records.length - syncedRecords;
 
   async function refreshHealth() {
     setHealthState("loading");
@@ -86,6 +88,14 @@ export function App() {
           actionLabel="刷新记录"
           onRefresh={refreshRecords}
         />
+        <StatusPanel
+          title="同步状态"
+          value={`${syncedRecords}`}
+          detail={`已同步 ${syncedRecords} 条，待处理 ${pendingRecords} 条`}
+          state={recordsState}
+          actionLabel="刷新同步"
+          onRefresh={refreshRecords}
+        />
       </section>
 
       <section className="records-panel">
@@ -112,6 +122,8 @@ export function App() {
               <span role="columnheader">形状</span>
               <span role="columnheader">状态</span>
               <span role="columnheader">来源</span>
+              <span role="columnheader">同步</span>
+              <span role="columnheader">设备</span>
               <span role="columnheader">保留策略</span>
             </div>
             {records.map((record) => (
@@ -169,11 +181,30 @@ function RecordRow({ record }: { record: BowelRecord }) {
       <span role="cell" data-label="来源">
         {record.inputType === "photo" ? "拍照" : "手动"}
       </span>
+      <span role="cell" data-label="同步">
+        <SyncBadge syncStatus={record.syncStatus} />
+        <small>{record.lastSyncedAt ? formatClock(record.lastSyncedAt) : "未同步"}</small>
+      </span>
+      <span role="cell" data-label="设备">
+        {record.deviceId}
+      </span>
       <span role="cell" data-label="保留策略">
         {record.deletedAt ? "已删除" : formatRetention(record.photoRetention)}
       </span>
     </div>
   );
+}
+
+function SyncBadge({ syncStatus }: { syncStatus: BowelRecord["syncStatus"] }) {
+  if (syncStatus === "synced") {
+    return <span className="badge ok">已同步</span>;
+  }
+
+  if (syncStatus === "failed") {
+    return <span className="badge warn">失败</span>;
+  }
+
+  return <span className="badge watch">待同步</span>;
 }
 
 function StatusBadge({ tendency, deleted }: { tendency: BowelRecord["tendency"]; deleted: boolean }) {
