@@ -11,6 +11,7 @@ NODE_ENV=production
 PORT=3000
 DATABASE_URL=postgres://user:password@host:5432/db
 VISION_PROVIDER=mock
+CORS_ORIGINS=https://your-admin-domain.example
 ```
 
 `DATABASE_URL` is required for production. Without it, the API falls back to local JSON storage, which is only suitable for development.
@@ -44,6 +45,7 @@ docker build -t lalema-api .
 docker run --rm -p 3000:3000 \
   -e PORT=3000 \
   -e VISION_PROVIDER=mock \
+  -e CORS_ORIGINS='*' \
   -e DATABASE_URL=postgres://user:password@host:5432/db \
   lalema-api
 ```
@@ -53,4 +55,3 @@ Then:
 ```bash
 curl http://127.0.0.1:3000/health
 ```
-

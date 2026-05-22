@@ -13,4 +13,5 @@ services:
         sync: false
       - key: VISION_PROVIDER
         value: mock
-
+      - key: CORS_ORIGINS
+        value: "*"
