@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
-import { fetchRecords, uploadRecord } from "../src/api/recordsClient";
 import { getApiHealth } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -8,16 +7,10 @@ import { colors, spacing } from "../src/theme";
 
 export default function ProfileScreen() {
   const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
-  const visibleRecords = useRecordsStore((state) => state.visibleRecords());
-  const syncCandidateRecords = useRecordsStore((state) => state.syncCandidateRecords());
   const deviceId = useRecordsStore((state) => state.deviceId);
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
-  const mergeRemoteRecords = useRecordsStore((state) => state.mergeRemoteRecords);
-  const markRecordsSynced = useRecordsStore((state) => state.markRecordsSynced);
-  const markRecordsSyncFailed = useRecordsStore((state) => state.markRecordsSyncFailed);
   const [apiStatus, setApiStatus] = useState("未检查");
-  const [syncStatus, setSyncStatus] = useState("未同步");
-  const [pullStatus, setPullStatus] = useState("未拉取");
+  const [reminderEnabled, setReminderEnabled] = useState(true);
 
   const checkApi = async () => {
     setApiStatus("检查中...");
@@ -29,129 +22,226 @@ export default function ProfileScreen() {
     }
   };
 
-  const uploadVisibleRecords = async () => {
-    setSyncStatus("上传中...");
-    const candidates = syncCandidateRecords;
-    try {
-      const syncedAt = new Date().toISOString();
-      const uploadedRecords = await Promise.all(candidates.map((record) => uploadRecord({ ...record, syncStatus: "synced", lastSyncedAt: syncedAt })));
-      await markRecordsSynced(uploadedRecords, syncedAt);
-      setSyncStatus(`已上传 ${candidates.length} 条到开发 API`);
-    } catch {
-      await markRecordsSyncFailed(candidates);
-      setSyncStatus("上传失败，请确认 API 地址和服务状态");
-    }
-  };
-
-  const pullRemoteRecords = async () => {
-    setPullStatus("拉取中...");
-    try {
-      const remoteRecords = await fetchRecords({ userId: "guest", deviceId });
-      const result = await mergeRemoteRecords(remoteRecords);
-      setPullStatus(`拉取 ${result.remoteCount} 条，新增 ${result.addedRemote} 条，更新 ${result.usedRemote} 条，保留本机 ${result.keptLocal} 条`);
-    } catch {
-      setPullStatus("拉取失败，请确认 API 地址和服务状态");
-    }
-  };
-
   return (
     <Screen>
-      <Text style={styles.title}>我的</Text>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>游客模式</Text>
-        <Text style={styles.body}>当前记录只保存在本机 SQLite。登录和云端同步会在后续阶段加入。</Text>
-        <Text style={styles.body}>本机可见记录：{visibleCount} 条</Text>
-        <Text style={styles.body}>设备 ID：{deviceId}</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>我的</Text>
+        <Text style={styles.subtitle}>安心记录，轻松查看</Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>健康说明</Text>
-        <Text style={styles.body}>拉了吗只做个人记录和趋势观察，不提供疾病诊断、治疗建议或医疗结论。</Text>
+      <View style={styles.profileCard}>
+        <View style={styles.cloud}>
+          <Text style={styles.cloudText}>⌣</Text>
+        </View>
+        <View style={styles.profileCopy}>
+          <Text style={styles.profileTitle}>匿名设备档案</Text>
+          <Text style={styles.profileLine}>▯ 当前设备本地记录中</Text>
+          <Text style={styles.profileLine}>⌁ 不登录也可以使用</Text>
+          <Text style={styles.profileMeta}>本机记录 {visibleCount} 条 · {deviceId.slice(0, 12)}</Text>
+        </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>照片与上传</Text>
-        <Text style={styles.body}>拍照或相册记录默认先保存在本机。只有在记录页勾选上传授权并点击 Mock 识别时，才会发送到本地开发 API。</Text>
+      <View style={styles.group}>
+        <Row icon="◎" color={colors.blue} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
+        <Row icon="AI" color={colors.primary} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态，不替代专业意见" />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>开发 API</Text>
-        <Text style={styles.body}>Mock 识别需要先启动 API，并配置 `EXPO_PUBLIC_API_BASE_URL`。真机调试应使用电脑局域网 IP，而不是 127.0.0.1。</Text>
-        <Text style={styles.body}>状态：{apiStatus}</Text>
-        <Pressable onPress={() => void checkApi()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryText}>检查 API 状态</Text>
+      <View style={styles.group}>
+        <Row icon="⇩" color={colors.primary} title="数据导出" body="导出本地记录，方便自己留存" />
+        <Pressable onPress={clearAllRecords} style={styles.row}>
+          <Text style={[styles.rowIcon, { color: colors.danger }]}>⌫</Text>
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitle}>清空本地数据</Text>
+            <Text style={styles.rowBody}>删除本机记录前请谨慎确认</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
         </Pressable>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>本地数据</Text>
-        <Text style={styles.body}>当前删除为本机软删除。账号删除、云端删除和远程原图删除会在同步阶段实现。</Text>
-        <Text style={styles.body}>待同步记录：{syncCandidateRecords.length} 条</Text>
-        <Text style={styles.body}>开发同步：{syncStatus}</Text>
-        <Text style={styles.body}>开发拉取：{pullStatus}</Text>
-        <Pressable onPress={() => void uploadVisibleRecords()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryText}>上传本机记录到开发 API</Text>
+      <View style={styles.group}>
+        <Pressable onPress={() => setReminderEnabled((value) => !value)} style={styles.row}>
+          <Text style={[styles.rowIcon, { color: colors.primary }]}>◴</Text>
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitle}>异常趋势提醒设置</Text>
+            <Text style={styles.rowBody}>当最近记录出现明显变化时提醒你留意</Text>
+          </View>
+          <View style={[styles.switchTrack, reminderEnabled && styles.switchTrackActive]}>
+            <View style={[styles.switchThumb, reminderEnabled && styles.switchThumbActive]} />
+          </View>
         </Pressable>
-        <Pressable onPress={() => void pullRemoteRecords()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryText}>从开发 API 拉取记录</Text>
+        <Pressable onPress={() => void checkApi()} style={styles.row}>
+          <Text style={[styles.rowIcon, { color: colors.blue }]}>i</Text>
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitle}>关于拉了吗</Text>
+            <Text style={styles.rowBody}>版本信息、API 状态：{apiStatus}</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
         </Pressable>
-        <Pressable onPress={clearAllRecords} style={styles.deleteButton}>
-          <Text style={styles.deleteText}>清空本机记录</Text>
-        </Pressable>
+      </View>
+
+      <View style={styles.notice}>
+        <Text style={styles.noticeIcon}>♢</Text>
+        <View style={styles.noticeCopy}>
+          <Text style={styles.noticeTitle}>本产品不做疾病诊断，仅帮助观察身体变化</Text>
+          <Text style={styles.noticeText}>如果你持续感到不适，请结合自身情况及时关注身体状态。</Text>
+        </View>
+      </View>
+
+      <View style={styles.group}>
+        <Row icon="…" color={colors.primary} title="反馈与建议" body="告诉我们你的想法，帮助我们做得更好" />
       </View>
     </Screen>
   );
 }
 
+function Row({ icon, color, title, body }: { icon: string; color: string; title: string; body: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.rowIcon, { color }]}>{icon}</Text>
+      <View style={styles.rowCopy}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowBody}>{body}</Text>
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  header: {
+    alignItems: "center",
+  },
   title: {
     color: colors.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "900",
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: spacing.sm,
-    padding: spacing.lg,
-  },
-  cardTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  body: {
+  subtitle: {
     color: colors.muted,
     fontSize: 15,
-    lineHeight: 22,
+    marginTop: spacing.xs,
   },
-  deleteButton: {
+  profileCard: {
     alignItems: "center",
     backgroundColor: colors.surface,
-    borderColor: colors.danger,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: spacing.xl,
+    padding: spacing.xl,
   },
-  secondaryButton: {
+  cloud: {
     alignItems: "center",
-    backgroundColor: colors.surface,
-    borderColor: colors.primary,
-    borderRadius: 8,
-    borderWidth: 1,
-    padding: spacing.md,
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 56,
+    height: 112,
+    justifyContent: "center",
+    width: 112,
   },
-  secondaryText: {
+  cloudText: {
     color: colors.primary,
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 58,
+    fontWeight: "900",
   },
-  deleteText: {
-    color: colors.danger,
-    fontSize: 15,
-    fontWeight: "800",
+  profileCopy: {
+    flex: 1,
+    gap: spacing.sm,
+  },
+  profileTitle: {
+    color: colors.text,
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  profileLine: {
+    color: colors.text,
+    fontSize: 16,
+  },
+  profileMeta: {
+    color: colors.muted,
+    fontSize: 13,
+    marginTop: spacing.sm,
+  },
+  group: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    overflow: "hidden",
+  },
+  row: {
+    alignItems: "center",
+    borderBottomColor: "#EFEAE1",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: spacing.lg,
+    padding: spacing.lg,
+  },
+  rowIcon: {
+    fontSize: 28,
+    fontWeight: "900",
+    width: 42,
+  },
+  rowCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  rowTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  rowBody: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  chevron: {
+    color: colors.muted,
+    fontSize: 34,
+  },
+  switchTrack: {
+    backgroundColor: "#E2E2E2",
+    borderRadius: 999,
+    height: 34,
+    padding: 3,
+    width: 60,
+  },
+  switchTrackActive: {
+    backgroundColor: colors.primary,
+  },
+  switchThumb: {
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    height: 28,
+    width: 28,
+  },
+  switchThumbActive: {
+    marginLeft: 26,
+  },
+  notice: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderColor: "#CBE6B9",
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: spacing.lg,
+    padding: spacing.lg,
+  },
+  noticeIcon: {
+    color: colors.primary,
+    fontSize: 42,
+    fontWeight: "900",
+  },
+  noticeCopy: {
+    flex: 1,
+  },
+  noticeTitle: {
+    color: colors.primaryDark,
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  noticeText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: spacing.xs,
   },
 });

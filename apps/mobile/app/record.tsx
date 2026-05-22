@@ -10,12 +10,12 @@ import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
 
-const colorOptions = ["棕色", "深棕", "偏黄", "偏绿", "偏黑", "偏红"];
-const habitOptions: HabitTag[] = ["饮水充足", "饮水较少", "辛辣", "油腻", "蔬果", "运动", "熬夜", "压力"];
+const colorOptions = ["黄色", "黄褐色", "深棕色", "偏绿"];
+const tendencyOptions = ["正常", "稍干", "偏稀", "便秘倾向"];
+const habitOptions: HabitTag[] = ["饮水较少", "辛辣", "熬夜", "压力", "运动"];
 const retentionOptions: Array<{ value: PhotoRetention; label: string }> = [
-  { value: "no_upload", label: "只本机保存" },
-  { value: "delete_after_analysis", label: "上传识别后删除" },
-  { value: "keep_for_history", label: "保留到历史" },
+  { value: "no_upload", label: "识别后不保存照片" },
+  { value: "keep_for_history", label: "保留到历史记录" },
 ];
 
 const persistPhotoToAppStorage = async (sourceUri: string) => {
@@ -36,19 +36,17 @@ export default function RecordScreen() {
   const router = useRouter();
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
   const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
-  const [mode, setMode] = useState<"manual" | "photo">("manual");
   const [bristolType, setBristolType] = useState<BristolType>(4);
-  const [color, setColor] = useState("棕色");
+  const [color, setColor] = useState("黄褐色");
   const [notes, setNotes] = useState("");
   const [habits, setHabits] = useState<HabitTag[]>([]);
-  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(true);
   const [photoLocalUri, setPhotoLocalUri] = useState<string | null>(null);
   const [photoRetention, setPhotoRetention] = useState<PhotoRetention>("no_upload");
   const [isSaving, setIsSaving] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisExplanation, setAnalysisExplanation] = useState("");
   const [analysisResult, setAnalysisResult] = useState<VisionAnalyzeResult | null>(null);
-  const [uploadAccepted, setUploadAccepted] = useState(false);
   const [photoRemoteKey, setPhotoRemoteKey] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
 
@@ -56,7 +54,7 @@ export default function RecordScreen() {
     setHabits((current) => (current.includes(habit) ? current.filter((item) => item !== habit) : [...current, habit]));
   };
 
-  const pickImage = async (source: "camera" | "library") => {
+  const pickImage = async () => {
     setPhotoError("");
 
     if (!privacyAccepted) {
@@ -64,34 +62,46 @@ export default function RecordScreen() {
       return;
     }
 
-    const permission =
-      source === "camera"
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      setPhotoError(source === "camera" ? "需要相机权限才能拍照记录。" : "需要相册权限才能选择照片。");
+      setPhotoError("需要相机权限才能拍照记录。");
       return;
     }
 
-    const result =
-      source === "camera"
-        ? await ImagePicker.launchCameraAsync({
-            allowsEditing: false,
-            quality: 0.8,
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          })
-        : await ImagePicker.launchImageLibraryAsync({
-            allowsEditing: false,
-            quality: 0.8,
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          });
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: false,
+      quality: 0.8,
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+    });
 
     if (!result.canceled) {
       setPhotoLocalUri(result.assets[0]?.uri ?? null);
       setPhotoRemoteKey(null);
       setAnalysisExplanation("");
       setAnalysisResult(null);
+    }
+  };
+
+  const runMockAnalysis = async () => {
+    if (!photoLocalUri) {
+      setPhotoError("请先拍照或选择一张照片。");
+      return;
+    }
+
+    setPhotoError("");
+    setIsAnalyzing(true);
+
+    try {
+      const result = await analyzeUploadedPhoto(photoLocalUri);
+      setBristolType(result.bristolType);
+      setColor(result.color);
+      setAnalysisExplanation(result.explanation);
+      setAnalysisResult(result);
+      setPhotoRemoteKey(result.photoRemoteKey);
+    } catch {
+      setPhotoError("AI 识别服务暂不可用，仍可手动保存记录。");
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -109,356 +119,492 @@ export default function RecordScreen() {
       habits,
     };
 
-    if (mode === "photo") {
-      if (!photoLocalUri) {
-        setPhotoError("请先拍照或选择一张照片。");
-        return;
-      }
-
-      try {
-        setIsSaving(true);
+    try {
+      setIsSaving(true);
+      if (photoLocalUri) {
         const storedPhotoUri = photoRetention === "keep_for_history" ? await persistPhotoToAppStorage(photoLocalUri) : photoLocalUri;
-      addPhotoRecord({
-        ...payload,
+        addPhotoRecord({
+          ...payload,
           photoLocalUri: storedPhotoUri,
           photoRemoteKey,
           photoRetention,
           confidence: analysisResult?.confidence,
           aiExplanation: analysisResult?.explanation,
         });
-      } catch {
-        setPhotoError("照片保存失败，请重新选择照片后再试。");
-        setIsSaving(false);
-        return;
+      } else {
+        addManualRecord(payload);
       }
-    } else {
-      addManualRecord(payload);
-    }
-
-    router.replace("/");
-  };
-
-  const runMockAnalysis = async () => {
-    if (!photoLocalUri) {
-      setPhotoError("请先拍照或选择一张照片。");
-      return;
-    }
-
-    setPhotoError("");
-    setIsAnalyzing(true);
-
-    try {
-      if (!uploadAccepted) {
-        setPhotoError("请先确认上传授权，再进行 Mock 识别。");
-        return;
-      }
-
-      const result = await analyzeUploadedPhoto(photoLocalUri);
-      setBristolType(result.bristolType);
-      setColor(result.color);
-      setAnalysisExplanation(result.explanation);
-      setAnalysisResult(result);
-      setPhotoRemoteKey(result.photoRemoteKey);
+      router.replace("/");
     } catch {
-      setPhotoError("Mock 识别服务暂不可用。请确认 API 已启动，并配置 EXPO_PUBLIC_API_BASE_URL。");
-    } finally {
-      setIsAnalyzing(false);
+      setPhotoError("保存失败，请稍后再试。");
+      setIsSaving(false);
     }
   };
 
   return (
     <Screen>
-      <View>
-        <Text style={styles.title}>记录一次</Text>
-        <Text style={styles.subtitle}>可以手动记录，也可以先把照片保存在本机。Mock 识别只用于开发调试。</Text>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Text style={styles.backText}>‹</Text>
+        </Pressable>
+        <View style={styles.headerCopy}>
+          <Text style={styles.title}>记录一次</Text>
+          <Text style={styles.subtitle}>快速记一下，不用很复杂</Text>
+        </View>
       </View>
 
-      <View style={styles.segment}>
-        <Pressable onPress={() => setMode("manual")} style={[styles.segmentButton, mode === "manual" && styles.segmentActive]}>
-          <Text style={[styles.segmentText, mode === "manual" && styles.segmentTextActive]}>手动</Text>
-        </Pressable>
-        <Pressable onPress={() => setMode("photo")} style={[styles.segmentButton, mode === "photo" && styles.segmentActive]}>
-          <Text style={[styles.segmentText, mode === "photo" && styles.segmentTextActive]}>拍照</Text>
-        </Pressable>
+      <View style={styles.photoCard}>
+        <View style={styles.photoText}>
+          <View style={styles.titleRow}>
+            <Text style={styles.cardTitle}>拍照识别</Text>
+            <Text style={styles.safePill}>更省心</Text>
+          </View>
+          <Text style={styles.cardBody}>拍一张便便照片，AI 帮你识别类型、颜色和状态</Text>
+          <Pressable onPress={() => void pickImage()} style={styles.photoButton}>
+            <Text style={styles.photoButtonText}>▣ 拍照识别</Text>
+          </Pressable>
+          <Text style={styles.privacyHint}>照片仅用于识别，可选择不保存</Text>
+        </View>
+        <View style={styles.photoArt}>
+          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.photoPreview} /> : <Text style={styles.cameraArt}>▣</Text>}
+        </View>
       </View>
 
-      {mode === "photo" ? (
-        <View style={styles.section}>
-          <Text style={styles.label}>照片隐私</Text>
-          <Pressable onPress={() => setPrivacyAccepted((value) => !value)} style={styles.privacyBox}>
-            <View style={[styles.checkbox, privacyAccepted && styles.checkboxActive]}>
-              {privacyAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
-            </View>
-            <Text style={styles.privacyText}>
-              我理解照片当前只用于本机记录。点击 Mock 识别时只会发送本地 URI 做开发调试，不上传图片文件。
-            </Text>
-          </Pressable>
+      <Pressable onPress={() => setPrivacyAccepted((value) => !value)} style={styles.retentionRow}>
+        <Text style={styles.shield}>♢</Text>
+        <Text style={styles.retentionText}>识别后不保存照片</Text>
+        <View style={[styles.switchTrack, privacyAccepted && styles.switchTrackActive]}>
+          <View style={[styles.switchThumb, privacyAccepted && styles.switchThumbActive]} />
+        </View>
+      </Pressable>
 
-          <Pressable onPress={() => setUploadAccepted((value) => !value)} style={styles.privacyBox}>
-            <View style={[styles.checkbox, uploadAccepted && styles.checkboxActive]}>
-              {uploadAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
-            </View>
-            <Text style={styles.privacyText}>
-              我同意将本次照片上传到本地开发 API 做 Mock 识别。当前仅用于调试，真实模型和云存储尚未接入。
-            </Text>
-          </Pressable>
-
-          <View style={styles.photoActions}>
-            <Pressable onPress={() => void pickImage("camera")} style={styles.secondaryButton}>
-              <Text style={styles.secondaryText}>拍照</Text>
-            </Pressable>
-            <Pressable onPress={() => void pickImage("library")} style={styles.secondaryButton}>
-              <Text style={styles.secondaryText}>从相册选择</Text>
+      {photoLocalUri ? (
+        <View style={styles.card}>
+          <View style={styles.titleRow}>
+            <Text style={styles.cardTitle}>AI 识别结果</Text>
+            <Pressable onPress={() => void runMockAnalysis()} style={styles.analyzeButton}>
+              <Text style={styles.analyzeText}>{isAnalyzing ? "识别中" : "重新识别"}</Text>
             </Pressable>
           </View>
-
-          {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
-          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.preview} /> : null}
-          {photoLocalUri ? (
-            <Pressable onPress={() => void runMockAnalysis()} style={styles.secondaryButton}>
-              <Text style={styles.secondaryText}>{isAnalyzing ? "识别中..." : "AI 初步识别（Mock）"}</Text>
-            </Pressable>
-          ) : null}
-          {analysisExplanation ? <Text style={styles.analysisBox}>{analysisExplanation}</Text> : null}
-
-          <Text style={styles.label}>原图保留策略</Text>
-          <View style={styles.grid}>
+          {analysisExplanation ? <Text style={styles.analysisBox}>{analysisExplanation}</Text> : <Text style={styles.cardBody}>点击重新识别后，会自动填入下方类型与颜色。</Text>}
+          <View style={styles.optionGrid}>
             {retentionOptions.map((item) => (
               <Pressable
                 key={item.value}
                 onPress={() => setPhotoRetention(item.value)}
-                style={[styles.option, photoRetention === item.value && styles.optionActive]}
+                style={[styles.choice, photoRetention === item.value && styles.choiceActive]}
               >
-                <Text style={[styles.optionText, photoRetention === item.value && styles.optionTextActive]}>{item.label}</Text>
+                <Text style={[styles.choiceText, photoRetention === item.value && styles.choiceTextActive]}>{item.label}</Text>
               </Pressable>
             ))}
           </View>
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <Text style={styles.label}>Bristol 类型</Text>
-        <View style={styles.grid}>
-          {BRISTOL_TYPES.map((item) => (
-            <Pressable
-              key={item.value}
-              onPress={() => setBristolType(item.value)}
-              style={[styles.option, bristolType === item.value && styles.optionActive]}
-            >
-              <Text style={[styles.optionText, bristolType === item.value && styles.optionTextActive]}>{item.value} 型</Text>
-              <Text style={[styles.optionMeta, bristolType === item.value && styles.optionTextActive]}>{item.label}</Text>
-            </Pressable>
-          ))}
+      <View style={styles.card}>
+        <View style={styles.titleRow}>
+          <Text style={styles.cardTitle}>手动记录</Text>
+          <Text style={styles.cardBody}>手动选择信息，快速完成记录</Text>
+        </View>
+
+        <View style={styles.formBlock}>
+          <View style={styles.fieldHeader}>
+            <Text style={styles.label}>便便类型</Text>
+            <Text style={styles.hint}>Bristol 分型</Text>
+          </View>
+          <View style={styles.bristolRow}>
+            {BRISTOL_TYPES.map((item) => (
+              <Pressable
+                key={item.value}
+                onPress={() => setBristolType(item.value)}
+                style={[styles.bristolOption, bristolType === item.value && styles.bristolActive]}
+              >
+                <Text style={styles.stoolShape}>{item.value <= 2 ? "•••" : item.value <= 5 ? "━━" : "⋯"}</Text>
+                <Text style={[styles.bristolText, bristolType === item.value && styles.choiceTextActive]}>{item.value}型</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.formBlock}>
+          <Text style={styles.label}>颜色</Text>
+          <View style={styles.optionGrid}>
+            {colorOptions.map((item) => (
+              <Pressable key={item} onPress={() => setColor(item)} style={[styles.choice, color === item && styles.choiceActive]}>
+                <Text style={[styles.choiceText, color === item && styles.choiceTextActive]}>{item}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.formBlock}>
+          <Text style={styles.label}>状态倾向</Text>
+          <View style={styles.optionGrid}>
+            {tendencyOptions.map((item) => {
+              const active = item === (bristolType <= 2 ? "稍干" : bristolType >= 6 ? "偏稀" : "正常");
+              return (
+                <View key={item} style={[styles.choice, active && styles.choiceActive]}>
+                  <Text style={[styles.choiceText, active && styles.choiceTextActive]}>{item}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.infoLabel}>◷ 时间</Text>
+          <Text style={styles.infoValue}>{new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })} ›</Text>
+        </View>
+
+        <View style={styles.formBlock}>
+          <Text style={styles.infoLabel}>▱ 备注</Text>
+          <TextInput
+            multiline
+            maxLength={120}
+            onChangeText={setNotes}
+            placeholder="备注一下今天的感受或情况（选填）"
+            placeholderTextColor={colors.subtle}
+            style={styles.input}
+            value={notes}
+          />
+          <Text style={styles.count}>{notes.length}/120</Text>
+        </View>
+
+        <View style={styles.formBlock}>
+          <Text style={styles.label}>今天可能相关</Text>
+          <View style={styles.habitRow}>
+            {habitOptions.map((item) => (
+              <Pressable key={item} onPress={() => toggleHabit(item)} style={[styles.habit, habits.includes(item) && styles.habitActive]}>
+                <Text style={[styles.habitText, habits.includes(item) && styles.habitTextActive]}>{item}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.hint}>选择可能相关的生活习惯，帮助你更好了解自己</Text>
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.label}>颜色</Text>
-        <View style={styles.grid}>
-          {colorOptions.map((item) => (
-            <Pressable key={item} onPress={() => setColor(item)} style={[styles.option, color === item && styles.optionActive]}>
-              <Text style={[styles.optionText, color === item && styles.optionTextActive]}>{item}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>生活备注</Text>
-        <View style={styles.grid}>
-          {habitOptions.map((item) => (
-            <Pressable key={item} onPress={() => toggleHabit(item)} style={[styles.option, habits.includes(item) && styles.optionActive]}>
-              <Text style={[styles.optionText, habits.includes(item) && styles.optionTextActive]}>{item}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>补充说明</Text>
-        <TextInput
-          multiline
-          onChangeText={setNotes}
-          placeholder="例如：早餐后、昨晚熬夜、今天喝水少"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-          value={notes}
-        />
-      </View>
+      {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
 
       <Pressable onPress={() => void save()} style={styles.saveButton}>
-        <Text style={styles.saveText}>{isSaving ? "保存中..." : "保存记录"}</Text>
+        <Text style={styles.saveText}>▣ {isSaving ? "保存中" : "保存记录"}</Text>
       </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  header: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+  },
+  backButton: {
+    left: 0,
+    position: "absolute",
+  },
+  backText: {
+    color: colors.text,
+    fontSize: 42,
+    fontWeight: "500",
+  },
+  headerCopy: {
+    alignItems: "center",
+  },
   title: {
     color: colors.text,
     fontSize: 28,
-    fontWeight: "800",
+    fontWeight: "900",
   },
   subtitle: {
     color: colors.muted,
     fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
-  section: {
+  photoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: spacing.lg,
+    padding: spacing.lg,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+  },
+  photoText: {
+    flex: 1,
     gap: spacing.md,
   },
-  label: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  grid: {
+  titleRow: {
+    alignItems: "center",
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  option: {
+  cardTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: "900",
+  },
+  safePill: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 999,
+    color: colors.primaryDark,
+    fontSize: 13,
+    fontWeight: "800",
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  cardBody: {
+    color: colors.muted,
+    flexShrink: 1,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  photoButton: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    paddingVertical: spacing.md,
+  },
+  photoButtonText: {
+    color: colors.surface,
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  privacyHint: {
+    color: colors.subtle,
+    fontSize: 12,
+  },
+  photoArt: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 16,
+    height: 132,
+    justifyContent: "center",
+    width: 132,
+  },
+  cameraArt: {
+    color: colors.primary,
+    fontSize: 58,
+  },
+  photoPreview: {
+    borderRadius: 16,
+    height: "100%",
+    width: "100%",
+  },
+  retentionRow: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  shield: {
+    color: colors.primary,
+    fontSize: 28,
+  },
+  retentionText: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  switchTrack: {
+    backgroundColor: "#E2E2E2",
+    borderRadius: 999,
+    height: 34,
+    padding: 3,
+    width: 60,
+  },
+  switchTrackActive: {
+    backgroundColor: colors.primary,
+  },
+  switchThumb: {
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    height: 28,
+    width: 28,
+  },
+  switchThumbActive: {
+    marginLeft: 26,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    gap: spacing.lg,
+    padding: spacing.lg,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+  },
+  analyzeButton: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 999,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  analyzeText: {
+    color: colors.primaryDark,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  analysisBox: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 12,
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 22,
+    padding: spacing.md,
+  },
+  formBlock: {
+    gap: spacing.md,
+  },
+  fieldHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  label: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  hint: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  bristolRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  bristolOption: {
+    alignItems: "center",
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    minWidth: 96,
+    borderRadius: 12,
+    borderWidth: 1,
+    flex: 1,
+    gap: spacing.xs,
+    minHeight: 86,
+    paddingVertical: spacing.sm,
+  },
+  bristolActive: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
+  },
+  stoolShape: {
+    color: colors.brown,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  bristolText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  optionGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+  },
+  choice: {
+    alignItems: "center",
+    backgroundColor: "#FBFAF7",
+    borderColor: colors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexGrow: 1,
+    minWidth: 132,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
-  optionActive: {
-    backgroundColor: colors.primary,
+  choiceActive: {
+    backgroundColor: colors.primaryMuted,
     borderColor: colors.primary,
   },
-  optionText: {
+  choiceText: {
     color: colors.text,
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "800",
   },
-  optionMeta: {
-    color: colors.muted,
-    fontSize: 12,
-    marginTop: spacing.xs,
+  choiceTextActive: {
+    color: colors.primaryDark,
   },
-  optionTextActive: {
-    color: colors.surface,
+  infoRow: {
+    alignItems: "center",
+    borderTopColor: "#EFEAE1",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingTop: spacing.md,
+  },
+  infoLabel: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  infoValue: {
+    color: colors.text,
+    fontSize: 16,
   },
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: "#FBFAF7",
     borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    borderWidth: 1,
     color: colors.text,
     fontSize: 15,
     minHeight: 96,
     padding: spacing.lg,
     textAlignVertical: "top",
   },
-  saveButton: {
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: 8,
-    padding: spacing.lg,
+  count: {
+    color: colors.subtle,
+    fontSize: 12,
+    textAlign: "right",
   },
-  saveText: {
-    color: colors.surface,
-    fontSize: 17,
-    fontWeight: "800",
+  habitRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
   },
-  segment: {
+  habit: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    padding: spacing.xs,
-  },
-  segmentButton: {
-    alignItems: "center",
-    borderRadius: 6,
-    flex: 1,
-    paddingVertical: spacing.md,
-  },
-  segmentActive: {
-    backgroundColor: colors.primary,
-  },
-  segmentText: {
-    color: colors.muted,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  segmentTextActive: {
-    color: colors.surface,
-  },
-  privacyBox: {
-    alignItems: "flex-start",
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  checkbox: {
-    alignItems: "center",
-    borderColor: colors.border,
-    borderRadius: 4,
+    borderRadius: 999,
     borderWidth: 1,
-    height: 22,
-    justifyContent: "center",
-    width: 22,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  checkboxActive: {
-    backgroundColor: colors.primary,
+  habitActive: {
+    backgroundColor: colors.primaryMuted,
     borderColor: colors.primary,
   },
-  checkmark: {
-    color: colors.surface,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  privacyText: {
+  habitText: {
     color: colors.text,
-    flex: 1,
     fontSize: 14,
-    lineHeight: 20,
+    fontWeight: "700",
   },
-  photoActions: {
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  secondaryButton: {
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderColor: colors.primary,
-    borderRadius: 8,
-    borderWidth: 1,
-    flex: 1,
-    padding: spacing.md,
-  },
-  secondaryText: {
-    color: colors.primary,
-    fontSize: 15,
-    fontWeight: "800",
+  habitTextActive: {
+    color: colors.primaryDark,
   },
   error: {
     color: colors.danger,
     fontSize: 14,
   },
-  preview: {
-    aspectRatio: 1,
-    backgroundColor: colors.border,
-    borderRadius: 8,
-    width: "100%",
+  saveButton: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    paddingVertical: spacing.lg,
+    shadowColor: colors.primary,
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
   },
-  analysisBox: {
-    backgroundColor: colors.primaryMuted,
-    borderRadius: 8,
-    color: colors.text,
-    fontSize: 14,
-    lineHeight: 20,
-    padding: spacing.lg,
+  saveText: {
+    color: colors.surface,
+    fontSize: 22,
+    fontWeight: "900",
   },
 });

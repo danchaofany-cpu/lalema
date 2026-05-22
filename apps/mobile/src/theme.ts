@@ -1,13 +1,23 @@
 export const colors = {
-  background: "#F7F4EF",
+  background: "#FBF8F2",
   surface: "#FFFFFF",
-  text: "#202124",
-  muted: "#6B6F76",
-  border: "#E3DED6",
-  primary: "#2F7D68",
-  primaryMuted: "#DDEEE8",
-  warning: "#A15C38",
-  danger: "#A63A3A",
+  surfaceSoft: "#F7FBF1",
+  text: "#222426",
+  muted: "#73777F",
+  subtle: "#A4A7AD",
+  border: "#E9E2D8",
+  primary: "#4DAF44",
+  primaryDark: "#2F8C32",
+  primaryMuted: "#EAF6DF",
+  blue: "#4C91E8",
+  blueMuted: "#EAF3FF",
+  yellow: "#F4C34D",
+  yellowMuted: "#FFF6DE",
+  brown: "#9A6A38",
+  brownMuted: "#F7EFE5",
+  warning: "#D9822B",
+  danger: "#D95D4F",
+  shadow: "#D7D0C4",
 };
 
 export const spacing = {
@@ -16,4 +26,5 @@ export const spacing = {
   md: 12,
   lg: 16,
   xl: 24,
+  xxl: 32,
 };
