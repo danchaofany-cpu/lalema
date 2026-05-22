@@ -9,10 +9,12 @@ import { colors, spacing } from "../src/theme";
 export default function ProfileScreen() {
   const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
   const visibleRecords = useRecordsStore((state) => state.visibleRecords());
+  const syncCandidateRecords = useRecordsStore((state) => state.syncCandidateRecords());
   const deviceId = useRecordsStore((state) => state.deviceId);
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
   const mergeRemoteRecords = useRecordsStore((state) => state.mergeRemoteRecords);
   const markRecordsSynced = useRecordsStore((state) => state.markRecordsSynced);
+  const markRecordsSyncFailed = useRecordsStore((state) => state.markRecordsSyncFailed);
   const [apiStatus, setApiStatus] = useState("未检查");
   const [syncStatus, setSyncStatus] = useState("未同步");
   const [pullStatus, setPullStatus] = useState("未拉取");
@@ -29,12 +31,14 @@ export default function ProfileScreen() {
 
   const uploadVisibleRecords = async () => {
     setSyncStatus("上传中...");
+    const candidates = syncCandidateRecords;
     try {
       const syncedAt = new Date().toISOString();
-      const uploadedRecords = await Promise.all(visibleRecords.map((record) => uploadRecord({ ...record, syncStatus: "synced", lastSyncedAt: syncedAt })));
+      const uploadedRecords = await Promise.all(candidates.map((record) => uploadRecord({ ...record, syncStatus: "synced", lastSyncedAt: syncedAt })));
       await markRecordsSynced(uploadedRecords, syncedAt);
-      setSyncStatus(`已上传 ${visibleRecords.length} 条到开发 API`);
+      setSyncStatus(`已上传 ${candidates.length} 条到开发 API`);
     } catch {
+      await markRecordsSyncFailed(candidates);
       setSyncStatus("上传失败，请确认 API 地址和服务状态");
     }
   };
@@ -83,6 +87,7 @@ export default function ProfileScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>本地数据</Text>
         <Text style={styles.body}>当前删除为本机软删除。账号删除、云端删除和远程原图删除会在同步阶段实现。</Text>
+        <Text style={styles.body}>待同步记录：{syncCandidateRecords.length} 条</Text>
         <Text style={styles.body}>开发同步：{syncStatus}</Text>
         <Text style={styles.body}>开发拉取：{pullStatus}</Text>
         <Pressable onPress={() => void uploadVisibleRecords()} style={styles.secondaryButton}>

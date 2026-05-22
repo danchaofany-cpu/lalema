@@ -3,6 +3,7 @@ import {
   BRISTOL_TYPES,
   createManualRecord,
   createPhotoRecord,
+  markRecordSyncFailed,
   getBristolLabel,
   markRecordSynced,
   softDeleteRecord,
@@ -125,5 +126,21 @@ describe("record domain helpers", () => {
     expect(synced.syncStatus).toBe("synced");
     expect(synced.lastSyncedAt).toBe("2026-05-22T01:00:00.000Z");
     expect(synced.updatedAt).toBe(record.updatedAt);
+  });
+
+  it("marks a record sync attempt as failed without changing its update timestamp", () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T10:00:00.000Z",
+      notes: "",
+      habits: [],
+    });
+
+    const failed = markRecordSyncFailed(record);
+
+    expect(failed.syncStatus).toBe("failed");
+    expect(failed.lastSyncedAt).toBeNull();
+    expect(failed.updatedAt).toBe(record.updatedAt);
   });
 });

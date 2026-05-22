@@ -1,5 +1,13 @@
 import type { BowelRecord, CreateManualRecordInput, CreatePhotoRecordInput, UpdateManualRecordInput } from "@lalema/shared";
-import { createManualRecord, createPhotoRecord, markRecordSynced, mergeBowelRecords, softDeleteRecord, updateManualRecord } from "@lalema/shared";
+import {
+  createManualRecord,
+  createPhotoRecord,
+  markRecordSyncFailed,
+  markRecordSynced,
+  mergeBowelRecords,
+  softDeleteRecord,
+  updateManualRecord,
+} from "@lalema/shared";
 import { create } from "zustand";
 import { getOrCreateDeviceId } from "../data/deviceIdentityRepository";
 import { listRecords, softDeleteAllRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
@@ -16,8 +24,10 @@ type RecordsState = {
   clearAllRecords: () => void;
   mergeRemoteRecords: (records: BowelRecord[]) => Promise<number>;
   markRecordsSynced: (records: BowelRecord[], syncedAt?: string) => Promise<number>;
+  markRecordsSyncFailed: (records: BowelRecord[]) => Promise<number>;
   latestRecord: () => BowelRecord | null;
   visibleRecords: () => BowelRecord[];
+  syncCandidateRecords: () => BowelRecord[];
   findRecord: (id: string) => BowelRecord | null;
 };
 
@@ -92,11 +102,21 @@ export const useRecordsStore = create<RecordsState>((set, get) => ({
     await Promise.all(Array.from(syncedById.values()).map((record) => upsertRecord(record)));
     return syncedById.size;
   },
+  markRecordsSyncFailed: async (records) => {
+    const failedById = new Map(records.map((record) => [record.id, markRecordSyncFailed(record)]));
+    const updatedRecords = get().records.map((record) => failedById.get(record.id) ?? record);
+    set({ records: updatedRecords });
+    await Promise.all(Array.from(failedById.values()).map((record) => upsertRecord(record)));
+    return failedById.size;
+  },
   latestRecord: () => {
     return get().visibleRecords()[0] ?? null;
   },
   visibleRecords: () => {
     return get().records.filter((record) => record.deletedAt === null);
+  },
+  syncCandidateRecords: () => {
+    return get().visibleRecords().filter((record) => record.syncStatus === "pending" || record.syncStatus === "failed");
   },
   findRecord: (id) => {
     return get().records.find((record) => record.id === id) ?? null;

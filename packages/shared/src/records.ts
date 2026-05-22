@@ -166,3 +166,11 @@ export const markRecordSynced = (record: BowelRecord, syncedAt = new Date().toIS
     lastSyncedAt: syncedAt,
   };
 };
+
+export const markRecordSyncFailed = (record: BowelRecord): BowelRecord => {
+  return {
+    ...record,
+    syncStatus: "failed",
+    lastSyncedAt: null,
+  };
+};
