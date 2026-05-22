@@ -1,5 +1,5 @@
 import { Link } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { buildSevenDayTrends } from "@lalema/shared";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
@@ -37,7 +37,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll}>
       <View style={styles.hero}>
         <View>
           <Text style={styles.brand}>拉了吗⌣</Text>
@@ -123,18 +123,21 @@ export default function HomeScreen() {
           <Text style={styles.primaryButtonText}>✎ 记录一次</Text>
         </Pressable>
       </Link>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     backgroundColor: colors.background,
-    flex: 1,
     gap: spacing.lg,
     padding: spacing.lg,
     paddingBottom: 104,
     paddingTop: 54,
+  },
+  scroll: {
+    backgroundColor: colors.background,
+    flex: 1,
   },
   hero: {
     flexDirection: "row",

@@ -1,5 +1,5 @@
 import { buildSevenDayTrends, type BristolType } from "@lalema/shared";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
 
@@ -20,7 +20,7 @@ export default function TrendsScreen() {
   const total = Math.max(trends.total, 1);
 
   return (
-    <View style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll}>
       <View style={styles.header}>
         <Text style={styles.title}>近 7 天趋势</Text>
         <Text style={styles.subtitle}>看看最近的记录规律</Text>
@@ -126,18 +126,21 @@ export default function TrendsScreen() {
           <Text style={styles.habit}>🏃 运动</Text>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     backgroundColor: colors.background,
-    flex: 1,
     gap: spacing.lg,
     padding: spacing.lg,
     paddingBottom: 104,
     paddingTop: 70,
+  },
+  scroll: {
+    backgroundColor: colors.background,
+    flex: 1,
   },
   header: {
     alignItems: "center",

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, spacing } from "../src/theme";
 
 const items = [
@@ -26,7 +26,7 @@ const items = [
 
 export default function KnowledgeScreen() {
   return (
-    <View style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll}>
       <View style={styles.header}>
         <Text style={styles.title}>知识</Text>
         <Text style={styles.subtitle}>用简单语言理解身体信号</Text>
@@ -54,18 +54,21 @@ export default function KnowledgeScreen() {
         <Text style={styles.noticeTitle}>本产品不做疾病诊断</Text>
         <Text style={styles.noticeText}>如果你持续感到不适，请结合自身情况及时关注身体状态。</Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     backgroundColor: colors.background,
-    flex: 1,
     gap: spacing.lg,
     padding: spacing.lg,
     paddingBottom: 104,
     paddingTop: 70,
+  },
+  scroll: {
+    backgroundColor: colors.background,
+    flex: 1,
   },
   header: {
     alignItems: "center",
