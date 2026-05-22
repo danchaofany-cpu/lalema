@@ -1,11 +1,13 @@
 import type { BowelRecord, CreateManualRecordInput, CreatePhotoRecordInput, UpdateManualRecordInput } from "@lalema/shared";
 import { createManualRecord, createPhotoRecord, markRecordSynced, mergeBowelRecords, softDeleteRecord, updateManualRecord } from "@lalema/shared";
 import { create } from "zustand";
+import { getOrCreateDeviceId } from "../data/deviceIdentityRepository";
 import { listRecords, softDeleteAllRecords, softDeleteRecordById, upsertRecord } from "../data/recordsRepository";
 
 type RecordsState = {
   records: BowelRecord[];
   isHydrated: boolean;
+  deviceId: string;
   hydrate: () => Promise<void>;
   addManualRecord: (input: CreateManualRecordInput) => BowelRecord;
   addPhotoRecord: (input: CreatePhotoRecordInput) => BowelRecord;
@@ -22,12 +24,14 @@ type RecordsState = {
 export const useRecordsStore = create<RecordsState>((set, get) => ({
   records: [],
   isHydrated: false,
+  deviceId: "guest-device",
   hydrate: async () => {
+    const deviceId = await getOrCreateDeviceId();
     const records = await listRecords();
-    set({ records, isHydrated: true });
+    set({ records, deviceId, isHydrated: true });
   },
   addManualRecord: (input) => {
-    const record = createManualRecord(input);
+    const record = createManualRecord({ ...input, deviceId: get().deviceId });
     set((state) => ({
       records: [record, ...state.records],
     }));
@@ -35,7 +39,7 @@ export const useRecordsStore = create<RecordsState>((set, get) => ({
     return record;
   },
   addPhotoRecord: (input) => {
-    const record = createPhotoRecord(input);
+    const record = createPhotoRecord({ ...input, deviceId: get().deviceId });
     set((state) => ({
       records: [record, ...state.records],
     }));

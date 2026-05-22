@@ -3,6 +3,11 @@ import { dirname, join } from "node:path";
 import { Injectable } from "@nestjs/common";
 import { validateBowelRecord, type BowelRecord } from "@lalema/shared";
 
+export type RecordsListFilters = {
+  userId?: string;
+  deviceId?: string;
+};
+
 @Injectable()
 export class RecordsService {
   private readonly records = new Map<string, BowelRecord>();
@@ -11,8 +16,11 @@ export class RecordsService {
     this.loadFromDisk();
   }
 
-  list(): BowelRecord[] {
-    return Array.from(this.records.values()).sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+  list(filters: RecordsListFilters = {}): BowelRecord[] {
+    return Array.from(this.records.values())
+      .filter((record) => !filters.userId || record.userId === filters.userId)
+      .filter((record) => !filters.deviceId || record.deviceId === filters.deviceId)
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
   }
 
   upsert(record: BowelRecord): BowelRecord {

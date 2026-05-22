@@ -13,6 +13,7 @@
 - Mock AI 图像识别 API
 - 手动开发同步：移动端上传记录到 API、从 API 拉取并合并记录
 - 记录同步元数据：`deviceId`、`syncStatus`、`lastSyncedAt`
+- 匿名设备 ID 持久化，用于后续账号绑定和设备级同步
 - NestJS 开发 API
 - API 本地 JSON 持久化，默认写入 `runtime/records.json`
 - Admin 开发后台，可查看 API 状态和记录列表

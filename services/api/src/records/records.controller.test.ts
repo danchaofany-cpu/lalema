@@ -62,6 +62,37 @@ describe("RecordsController", () => {
       });
   });
 
+  it("filters listed records by user and device", async () => {
+    const first = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T08:00:00",
+      notes: "",
+      habits: [],
+      deviceId: "device_a",
+    });
+    const second = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      recordedAt: "2026-05-21T09:00:00",
+      notes: "",
+      habits: [],
+      deviceId: "device_b",
+    });
+
+    await request(app.getHttpServer()).post("/records").send(first).expect(201);
+    await request(app.getHttpServer()).post("/records").send(second).expect(201);
+
+    await request(app.getHttpServer())
+      .get("/records")
+      .query({ userId: "guest", deviceId: "device_a" })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toHaveLength(1);
+        expect(body[0].id).toBe(first.id);
+      });
+  });
+
   it("rejects records with an invalid Bristol type", async () => {
     const record = createManualRecord({
       bristolType: 4,

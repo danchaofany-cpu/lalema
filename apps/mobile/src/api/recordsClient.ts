@@ -23,8 +23,24 @@ export const uploadRecord = async (record: BowelRecord, apiBaseUrl?: string): Pr
   return (await response.json()) as BowelRecord;
 };
 
-export const fetchRecords = async (apiBaseUrl?: string): Promise<BowelRecord[]> => {
-  const response = await fetch(`${getApiBaseUrl(apiBaseUrl)}/records`);
+type FetchRecordsOptions = {
+  apiBaseUrl?: string;
+  userId?: string;
+  deviceId?: string;
+};
+
+export const fetchRecords = async (options: FetchRecordsOptions = {}): Promise<BowelRecord[]> => {
+  const query: string[] = [];
+  if (options.userId) {
+    query.push(`userId=${encodeURIComponent(options.userId)}`);
+  }
+  if (options.deviceId) {
+    query.push(`deviceId=${encodeURIComponent(options.deviceId)}`);
+  }
+  const queryString = query.join("&");
+  const url = `${getApiBaseUrl(options.apiBaseUrl)}/records${queryString ? `?${queryString}` : ""}`;
+
+  const response = await fetch(url);
 
   if (!response.ok) {
     throw new Error(`Records fetch failed with status ${response.status}`);

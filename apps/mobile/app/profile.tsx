@@ -9,6 +9,7 @@ import { colors, spacing } from "../src/theme";
 export default function ProfileScreen() {
   const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
   const visibleRecords = useRecordsStore((state) => state.visibleRecords());
+  const deviceId = useRecordsStore((state) => state.deviceId);
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
   const mergeRemoteRecords = useRecordsStore((state) => state.mergeRemoteRecords);
   const markRecordsSynced = useRecordsStore((state) => state.markRecordsSynced);
@@ -41,7 +42,7 @@ export default function ProfileScreen() {
   const pullRemoteRecords = async () => {
     setPullStatus("拉取中...");
     try {
-      const remoteRecords = await fetchRecords();
+      const remoteRecords = await fetchRecords({ userId: "guest", deviceId });
       const mergedCount = await mergeRemoteRecords(remoteRecords);
       setPullStatus(`已从开发 API 拉取 ${mergedCount} 条`);
     } catch {
@@ -57,6 +58,7 @@ export default function ProfileScreen() {
         <Text style={styles.cardTitle}>游客模式</Text>
         <Text style={styles.body}>当前记录只保存在本机 SQLite。登录和云端同步会在后续阶段加入。</Text>
         <Text style={styles.body}>本机可见记录：{visibleCount} 条</Text>
+        <Text style={styles.body}>设备 ID：{deviceId}</Text>
       </View>
 
       <View style={styles.card}>

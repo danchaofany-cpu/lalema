@@ -1,14 +1,19 @@
-import { BadRequestException, Body, Controller, Delete, Get, Inject, Param, Patch, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query } from "@nestjs/common";
 import { validateBowelRecord, type BowelRecord } from "@lalema/shared";
-import { RecordsService } from "./records.service";
+import { RecordsService, type RecordsListFilters } from "./records.service";
+
+type RecordsListQuery = {
+  userId?: string;
+  deviceId?: string;
+};
 
 @Controller("records")
 export class RecordsController {
   constructor(@Inject(RecordsService) private readonly recordsService: RecordsService) {}
 
   @Get()
-  list(): BowelRecord[] {
-    return this.recordsService.list();
+  list(@Query() query: RecordsListQuery): BowelRecord[] {
+    return this.recordsService.list(this.parseListFilters(query));
   }
 
   @Post()
@@ -36,5 +41,12 @@ export class RecordsController {
     }
 
     return record as BowelRecord;
+  }
+
+  private parseListFilters(query: RecordsListQuery): RecordsListFilters {
+    return {
+      userId: query.userId?.trim() || undefined,
+      deviceId: query.deviceId?.trim() || undefined,
+    };
   }
 }
