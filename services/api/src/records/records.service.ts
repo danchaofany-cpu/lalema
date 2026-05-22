@@ -1,7 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { Injectable } from "@nestjs/common";
-import { validateBowelRecord, type BowelRecord } from "@lalema/shared";
+import type { BowelRecord } from "@lalema/shared";
+import { JsonRecordsRepository, type RecordsRepository } from "./records.repository";
 
 export type RecordsListFilters = {
   userId?: string;
@@ -11,9 +10,14 @@ export type RecordsListFilters = {
 @Injectable()
 export class RecordsService {
   private readonly records = new Map<string, BowelRecord>();
+  private readonly repository: RecordsRepository;
 
-  constructor(private readonly storagePath = process.env.LALEMA_RECORDS_FILE ?? join(process.cwd(), "runtime", "records.json")) {
-    this.loadFromDisk();
+  constructor(repository: RecordsRepository | string = new JsonRecordsRepository()) {
+    const resolvedRepository = typeof repository === "string" ? new JsonRecordsRepository(repository) : repository;
+    this.repository = resolvedRepository;
+    for (const record of resolvedRepository.load()) {
+      this.records.set(record.id, record);
+    }
   }
 
   list(filters: RecordsListFilters = {}): BowelRecord[] {
@@ -25,7 +29,7 @@ export class RecordsService {
 
   upsert(record: BowelRecord): BowelRecord {
     this.records.set(record.id, record);
-    this.flushToDisk();
+    this.flush();
     return record;
   }
 
@@ -42,34 +46,11 @@ export class RecordsService {
       deletedAt: now,
     };
     this.records.set(id, deleted);
-    this.flushToDisk();
+    this.flush();
     return deleted;
   }
 
-  private loadFromDisk() {
-    if (!existsSync(this.storagePath)) {
-      return;
-    }
-
-    try {
-      const parsed = JSON.parse(readFileSync(this.storagePath, "utf8")) as unknown;
-      if (!Array.isArray(parsed)) {
-        return;
-      }
-
-      for (const value of parsed) {
-        const result = validateBowelRecord(value);
-        if (result.valid) {
-          this.records.set(value.id, value);
-        }
-      }
-    } catch {
-      this.records.clear();
-    }
-  }
-
-  private flushToDisk() {
-    mkdirSync(dirname(this.storagePath), { recursive: true });
-    writeFileSync(this.storagePath, `${JSON.stringify(this.list(), null, 2)}\n`, "utf8");
+  private flush() {
+    this.repository.save(this.list());
   }
 }
