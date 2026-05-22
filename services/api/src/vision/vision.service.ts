@@ -3,11 +3,11 @@ import type { VisionAnalyzeRequest, VisionAnalyzeResult } from "@lalema/shared";
 import { randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import { extname, join } from "path";
-import { MockVisionProvider } from "./mockVisionProvider";
+import { VISION_PROVIDER_TOKEN, type VisionProvider } from "./visionProvider";
 
 @Injectable()
 export class VisionService {
-  constructor(@Inject(MockVisionProvider) private readonly provider: MockVisionProvider) {}
+  constructor(@Inject(VISION_PROVIDER_TOKEN) private readonly provider: VisionProvider) {}
 
   async analyze(request: VisionAnalyzeRequest): Promise<VisionAnalyzeResult> {
     return this.provider.analyze(request);

@@ -59,6 +59,12 @@ DATABASE_URL=postgres://user:password@host:5432/db npm run api
 
 Supabase/PostgreSQL 配置见 `docs/supabase-setup.md`。
 
+AI 识别 provider 当前支持：
+
+```bash
+VISION_PROVIDER=mock npm run api
+```
+
 启动 Admin 开发后台：
 
 ```bash
