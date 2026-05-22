@@ -1,10 +1,10 @@
 import type { BristolType, HabitTag, PhotoRetention, VisionAnalyzeResult } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
-import * as FileSystem from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -19,12 +19,17 @@ const retentionOptions: Array<{ value: PhotoRetention; label: string }> = [
 ];
 
 const persistPhotoToAppStorage = async (sourceUri: string) => {
-  const directory = `${FileSystem.documentDirectory ?? ""}record-photos/`;
-  await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+  if (Platform.OS === "web") {
+    return sourceUri;
+  }
+
+  const directory = new Directory(Paths.document, "record-photos");
+  directory.create({ idempotent: true, intermediates: true });
   const extension = sourceUri.split(".").pop()?.split("?")[0] || "jpg";
-  const targetUri = `${directory}${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${extension}`;
-  await FileSystem.copyAsync({ from: sourceUri, to: targetUri });
-  return targetUri;
+  const sourceFile = new File(sourceUri);
+  const targetFile = new File(directory, `${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${extension}`);
+  sourceFile.copy(targetFile);
+  return targetFile.uri;
 };
 
 export default function RecordScreen() {
