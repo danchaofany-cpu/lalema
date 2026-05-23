@@ -1,7 +1,7 @@
 import { Bell, BookOpen, Bot, ChevronRight, Download, LockKeyhole, Settings, Sparkles, Trash2, UserRound } from "lucide-react-native";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
@@ -9,10 +9,74 @@ import { colors, radii, spacing } from "../src/theme";
 const profileMascot = require("../assets/mascot/profile.png");
 
 export default function ProfileScreen() {
-  const visibleCount = useRecordsStore((state) => state.visibleRecords().length);
+  const visibleRecords = useRecordsStore((state) => state.visibleRecords());
+  const visibleCount = visibleRecords.length;
   const deviceId = useRecordsStore((state) => state.deviceId);
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
   const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [actionMessage, setActionMessage] = useState("");
+
+  const buildExportPayload = () => ({
+    app: "拉了吗",
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    deviceId,
+    recordCount: visibleRecords.length,
+    note: "本导出包含本机排便记录文本数据与照片引用信息，不包含照片原图文件。",
+    records: visibleRecords,
+  });
+
+  const exportRecords = async () => {
+    const payload = buildExportPayload();
+    const fileName = `lalema-records-${new Date().toISOString().slice(0, 10)}.json`;
+    const json = JSON.stringify(payload, null, 2);
+
+    try {
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      } else {
+        await Share.share({
+          title: "导出拉了吗记录",
+          message: json,
+        });
+      }
+      setActionMessage(`已准备导出 ${visibleRecords.length} 条本地记录`);
+    } catch {
+      setActionMessage("导出失败，请稍后再试");
+    }
+  };
+
+  const performClearAllRecords = () => {
+    clearAllRecords();
+    setActionMessage("本地记录已清空");
+  };
+
+  const confirmClearAllRecords = () => {
+    if (visibleRecords.length === 0) {
+      setActionMessage("当前没有可清空的本地记录");
+      return;
+    }
+
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      if (window.confirm(`确认清空本机 ${visibleRecords.length} 条记录吗？此操作无法撤销。`)) {
+        performClearAllRecords();
+      }
+      return;
+    }
+
+    Alert.alert("清空本地数据？", `将删除本机 ${visibleRecords.length} 条记录，此操作无法撤销。`, [
+      { text: "取消", style: "cancel" },
+      { text: "确认清空", style: "destructive", onPress: performClearAllRecords },
+    ]);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -44,8 +108,12 @@ export default function ProfileScreen() {
 
       <Card style={styles.group}>
         <Row Icon={LockKeyhole} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
-        <Row Icon={Download} title="数据导出" body="导出本地记录，方便自己留存" />
+        <Pressable onPress={() => void exportRecords()}>
+          <Row Icon={Download} title="数据导出" body="导出本地记录，方便自己留存" last />
+        </Pressable>
       </Card>
+
+      {actionMessage ? <Text style={styles.actionMessage}>{actionMessage}</Text> : null}
 
       <Card style={styles.group}>
         <Row Icon={Sparkles} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态" />
@@ -79,7 +147,7 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={styles.group}>
-        <Pressable onPress={clearAllRecords}>
+        <Pressable onPress={confirmClearAllRecords}>
           <Row Icon={Trash2} title="清空本地数据" body="删除本机记录前请谨慎确认" danger last />
         </Pressable>
       </Card>
@@ -207,6 +275,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 22,
     marginTop: spacing.lg,
+  },
+  actionMessage: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: "#D7EECF",
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 21,
+    marginTop: -spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   group: {
     paddingVertical: spacing.md,
