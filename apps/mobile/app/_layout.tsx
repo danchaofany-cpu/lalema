@@ -1,47 +1,17 @@
 import { Tabs } from "expo-router";
+import { BookOpen, ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ColorValue } from "react-native";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii } from "../src/theme";
 
-type TabName = "today" | "trend" | "mine";
-
-const LineIcon = ({ name, color }: { name: TabName; color: string }) => {
-  if (name === "trend") {
-    return (
-      <View style={styles.iconBox}>
-        <View style={[styles.trendBar, { height: 10, backgroundColor: color }]} />
-        <View style={[styles.trendBar, { height: 17, backgroundColor: color }]} />
-        <View style={[styles.trendBar, { height: 24, backgroundColor: color }]} />
-      </View>
-    );
-  }
-
-  if (name === "mine") {
-    return (
-      <View style={styles.iconBox}>
-        <View style={[styles.userHead, { borderColor: color }]} />
-        <View style={[styles.userBody, { borderColor: color }]} />
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.iconBox}>
-      <View style={[styles.todayCircle, { borderColor: color }]}>
-        <View style={[styles.todayDot, { backgroundColor: color }]} />
-      </View>
-    </View>
-  );
-};
-
-const tabIcon = (name: TabName) => {
-  return ({ color, focused }: { color: string; focused: boolean }) => (
+const tabIcon =
+  (Icon: typeof Home) =>
+  ({ color, focused }: { color: string; focused: boolean }) => (
     <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-      <LineIcon name={name} color={color} />
+      <Icon color={color as ColorValue} size={23} strokeWidth={focused ? 2.8 : 2.3} />
     </View>
   );
-};
 
 export default function Layout() {
   const hydrate = useRecordsStore((state) => state.hydrate);
@@ -64,14 +34,16 @@ export default function Layout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarInactiveTintColor: colors.navInactive,
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: styles.tabBar,
+        tabBarItemStyle: styles.tabItem,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "今日", tabBarIcon: tabIcon("today") }} />
-      <Tabs.Screen name="trends" options={{ title: "趋势", tabBarIcon: tabIcon("trend") }} />
-      <Tabs.Screen name="profile" options={{ title: "我的", tabBarIcon: tabIcon("mine") }} />
+      <Tabs.Screen name="index" options={{ title: "首页", tabBarIcon: tabIcon(Home) }} />
+      <Tabs.Screen name="trends" options={{ title: "趋势", tabBarIcon: tabIcon(ChartPie) }} />
+      <Tabs.Screen name="knowledge" options={{ title: "知识", tabBarIcon: tabIcon(BookOpen) }} />
+      <Tabs.Screen name="profile" options={{ title: "我的", tabBarIcon: tabIcon(UserRound) }} />
       <Tabs.Screen name="record" options={{ href: null }} />
       <Tabs.Screen name="history" options={{ href: null }} />
       <Tabs.Screen name="records/[id]" options={{ href: null }} />
@@ -91,65 +63,38 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     backgroundColor: colors.surfacePure,
+    borderColor: colors.border,
+    borderRadius: 31,
     borderTopColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
     height: 82,
-    paddingBottom: 14,
-    paddingTop: 8,
+    left: 16,
+    paddingBottom: 10,
+    paddingTop: 9,
+    position: "absolute",
+    right: 16,
+    shadowColor: colors.shadow,
+    shadowOffset: { height: 8, width: 0 },
+    shadowOpacity: 0.18,
+    shadowRadius: 22,
+  },
+  tabItem: {
+    borderRadius: radii.pill,
   },
   tabLabel: {
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0,
+    marginTop: 2,
   },
   iconWrap: {
     alignItems: "center",
-    borderRadius: radii.md,
-    height: 32,
+    borderRadius: radii.pill,
+    height: 31,
     justifyContent: "center",
-    width: 46,
+    width: 48,
   },
   iconWrapActive: {
     backgroundColor: colors.primaryMuted,
-  },
-  iconBox: {
-    alignItems: "center",
-    flexDirection: "row",
-    height: 24,
-    justifyContent: "center",
-    width: 24,
-  },
-  todayCircle: {
-    alignItems: "center",
-    borderRadius: 9,
-    borderWidth: 2,
-    height: 18,
-    justifyContent: "center",
-    width: 18,
-  },
-  todayDot: {
-    borderRadius: 3,
-    height: 6,
-    width: 6,
-  },
-  trendBar: {
-    borderRadius: 999,
-    marginHorizontal: 2,
-    width: 4,
-  },
-  userHead: {
-    borderRadius: 5,
-    borderWidth: 2,
-    height: 10,
-    position: "absolute",
-    top: 1,
-    width: 10,
-  },
-  userBody: {
-    borderRadius: 9,
-    borderWidth: 2,
-    bottom: 1,
-    height: 12,
-    position: "absolute",
-    width: 18,
   },
 });

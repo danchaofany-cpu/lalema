@@ -29,9 +29,22 @@ export const SectionTitle = ({ title, action }: { title: string; action?: string
 };
 
 export const Pill = ({ children, tone = "green" }: PropsWithChildren<{ tone?: "green" | "neutral" | "blue" | "warning" }>) => {
+  const pillStyle = {
+    blue: styles.bluePill,
+    green: styles.greenPill,
+    neutral: styles.neutralPill,
+    warning: styles.warningPill,
+  }[tone];
+  const textStyle = {
+    blue: styles.bluePillText,
+    green: styles.greenPillText,
+    neutral: styles.neutralPillText,
+    warning: styles.warningPillText,
+  }[tone];
+
   return (
-    <View style={[styles.pill, styles[`${tone}Pill`]]}>
-      <Text style={[styles.pillText, styles[`${tone}PillText`]]}>{children}</Text>
+    <View style={[styles.pill, pillStyle]}>
+      <Text style={[styles.pillText, textStyle]}>{children}</Text>
     </View>
   );
 };
@@ -48,8 +61,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   headerTitle: {
-    color: colors.text,
-    fontSize: 28,
+    color: colors.primary,
+    fontSize: 38,
     fontWeight: "900",
     letterSpacing: 0,
   },

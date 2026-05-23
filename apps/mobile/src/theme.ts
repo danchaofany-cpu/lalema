@@ -6,6 +6,7 @@ export const colors = {
   text: "#25282B",
   muted: "#858B92",
   subtle: "#B1B5BA",
+  navInactive: "#737983",
   border: "#EEEAE4",
   primary: "#43B455",
   primaryDark: "#2C8F3B",

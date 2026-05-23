@@ -1,13 +1,18 @@
 import { Link } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { CalendarDays, Check, Clock3, ClipboardList, ListChecks, Smile, Sprout, TrendingUp } from "lucide-react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
-import { Card, Pill, SectionTitle } from "../src/components/ui";
+
+const homeMascot = require("../assets/mascot/home.png");
+
+const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 
-const lastSevenDays = () => {
+const recentDays = () => {
   const today = new Date();
   return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(today);
@@ -16,102 +21,122 @@ const lastSevenDays = () => {
   });
 };
 
-export default function TodayScreen() {
+export default function HomeScreen() {
   const records = useRecordsStore((state) => state.visibleRecords());
   const latest = records[0] ?? null;
   const today = new Date();
   const todayRecords = records.filter((record) => new Date(record.recordedAt).toDateString() === today.toDateString());
   const hasToday = todayRecords.length > 0;
 
-  const countForDay = (date: Date) => {
-    return records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
-  };
+  const countForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
 
   return (
     <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brand}>拉了吗</Text>
-          <Text style={styles.date}>{formatDate(today)} · 今天</Text>
+      <View style={styles.hero}>
+        <View style={styles.topRow}>
+          <View>
+            <Text style={styles.brand}>拉了吗～</Text>
+            <View style={styles.dateRow}>
+              <Text style={styles.sun}>☀</Text>
+              <Text style={styles.dateText}>
+                {formatDate(today)}　{weekdays[today.getDay()]}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.roundButton}>
+            <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
+          </View>
         </View>
-        <Pill tone="neutral">轻量观察</Pill>
+        <Text style={styles.heroTitle}>今天过得怎么样?</Text>
+        <Text style={styles.heroSub}>规律记录，轻松掌握身体信号</Text>
+        <View style={styles.bgBubble} />
       </View>
 
       <Card style={styles.statusCard}>
-        <View style={styles.statusTop}>
-          <View>
-            <Text style={styles.statusLabel}>{hasToday ? "今天已记录" : "今天还没记录"}</Text>
-            <Text style={styles.statusText}>{hasToday ? `今天记录 ${todayRecords.length} 次，继续顺手观察。` : "顺手记一下身体信号，不用写很多。"}</Text>
+        <View style={styles.statusHeader}>
+          <View style={styles.statusIcon}>
+            <ListChecks color={colors.surfacePure} size={28} strokeWidth={2.8} />
           </View>
-          <View style={[styles.statusMark, hasToday && styles.statusMarkDone]}>
-            <View style={styles.statusMarkInner} />
+          <View style={styles.statusCopy}>
+            <Text style={styles.statusTitle}>{hasToday ? "今天已经记录啦" : "今天还没有记录哦"}</Text>
+            <Text style={styles.statusSub}>{hasToday ? "继续保持，最近的状态会更清楚。" : "记录一次，了解你的身体状态"}</Text>
           </View>
+        </View>
+
+        <Image source={homeMascot} style={styles.mascot} />
+
+        <View style={styles.summaryGrid}>
+          <Info icon={<Clock3 color={colors.primary} size={24} />} label="时间" value={latest ? formatTime(latest.recordedAt) : "--:--"} />
+          <Info icon={<Sprout color={colors.primary} size={24} />} label="类型" value={latest ? `${latest.bristolType}型` : "--"} />
+          <Info icon={<Smile color={colors.primary} size={24} />} label="状态" value={latest?.tendency ?? "--"} />
         </View>
 
         <Link href="/record" asChild>
           <Pressable style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>{hasToday ? "再记一次" : "记一下"}</Text>
+            <Text style={styles.primaryButtonText}>{hasToday ? "再记一次" : "记录一次"}</Text>
           </Pressable>
         </Link>
+
+        <View style={styles.privacyRow}>
+          <View style={styles.shield}>
+            <Check color={colors.primary} size={15} strokeWidth={3} />
+          </View>
+          <Text style={styles.privacyText}>你的记录仅自己可见，安心记录</Text>
+        </View>
       </Card>
 
-      <Card>
-        <SectionTitle title="最近一次记录" action={latest ? "查看详情" : undefined} />
-        {latest ? (
-          <Link href={`/records/${latest.id}`} asChild>
-            <Pressable style={styles.latestGrid}>
-              <InfoCell label="时间" value={formatTime(latest.recordedAt)} />
-              <InfoCell label="Bristol" value={`${latest.bristolType} 型`} />
-              <InfoCell label="颜色" value={latest.color} />
-              <InfoCell label="状态" value={latest.tendency} highlight />
-            </Pressable>
-          </Link>
-        ) : (
-          <Text style={styles.emptyText}>完成第一次记录后，这里会显示最近状态。</Text>
-        )}
-      </Card>
-
-      <Card>
-        <SectionTitle title="7 天概览" action="轻量趋势" />
-        <View style={styles.weekDots}>
-          {lastSevenDays().map((day) => {
+      <Card style={styles.trendCard}>
+        <View style={styles.cardTitleRow}>
+          <View style={styles.softIcon}>
+            <TrendingUp color={colors.primary} size={22} strokeWidth={2.6} />
+          </View>
+          <Text style={styles.cardTitle}>近 7 天趋势</Text>
+        </View>
+        <View style={styles.weekGrid}>
+          {recentDays().map((day, index) => {
             const count = countForDay(day);
             const active = count > 0;
+            const isToday = index === 6;
             return (
-              <View key={day.toISOString()} style={styles.dayItem}>
-                <View style={[styles.dayDot, active && styles.dayDotActive, count > 1 && styles.dayDotStrong]} />
-                <Text style={styles.dayLabel}>{day.getDate()}</Text>
+              <View key={day.toISOString()} style={styles.weekItem}>
+                <View style={[styles.weekCircle, active && styles.weekCircleActive]}>{active ? <Smile color={colors.primary} size={15} strokeWidth={2.6} /> : null}</View>
+                <View style={[styles.weekBar, active && styles.weekBarActive, count > 1 && styles.weekBarTall]} />
+                <Text style={[styles.weekDate, isToday && styles.weekDateActive]}>{formatDate(day)}</Text>
+                <Text style={[styles.weekDay, isToday && styles.weekDateActive]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
               </View>
             );
           })}
         </View>
-        <Text style={styles.helperText}>绿色表示当天有记录。记录连续几天后，更容易看出变化。</Text>
       </Card>
 
-      <Card>
-        <SectionTitle title="最近记录" action="进入趋势" />
-        {records.slice(0, 3).map((record) => (
-          <Link key={record.id} href={`/records/${record.id}`} asChild>
-            <Pressable style={styles.recordRow}>
-              <View>
-                <Text style={styles.recordMain}>{formatDate(new Date(record.recordedAt))} · {formatTime(record.recordedAt)}</Text>
-                <Text style={styles.recordSub}>{record.bristolType} 型 · {record.color} · {record.tendency}</Text>
-              </View>
-              <Text style={styles.chevron}>›</Text>
+      <Card style={styles.latestCard}>
+        <View style={styles.latestLeft}>
+          <View style={styles.softIcon}>
+            <Clock3 color={colors.primary} size={24} strokeWidth={2.7} />
+          </View>
+          <View>
+            <Text style={styles.cardTitle}>最近一次记录</Text>
+            <Text style={styles.latestText}>{latest ? `${formatDate(new Date(latest.recordedAt))}　${formatTime(latest.recordedAt)} · ${latest.bristolType}型 · ${latest.color} · ${latest.tendency}` : "完成第一次记录后会显示在这里"}</Text>
+          </View>
+        </View>
+        {latest ? (
+          <Link href={`/records/${latest.id}`} asChild>
+            <Pressable style={styles.detailButton}>
+              <Text style={styles.detailText}>查看详情</Text>
             </Pressable>
           </Link>
-        ))}
-        {records.length === 0 ? <Text style={styles.emptyText}>暂无记录。</Text> : null}
+        ) : null}
       </Card>
     </ScrollView>
   );
 }
 
-function InfoCell({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
+function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <View style={styles.infoCell}>
+    <View style={styles.infoItem}>
+      <View style={styles.infoIcon}>{icon}</View>
+      <Text style={styles.infoValue}>{value}</Text>
       <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[styles.infoValue, highlight && styles.infoValueHighlight]}>{value}</Text>
     </View>
   );
 }
@@ -122,158 +147,277 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   screen: {
-    gap: spacing.lg,
-    padding: spacing.lg,
-    paddingBottom: 112,
-    paddingTop: 62,
+    paddingBottom: 120,
+    paddingHorizontal: 18,
+    paddingTop: 56,
   },
-  header: {
-    alignItems: "center",
+  hero: {
+    minHeight: 224,
+  },
+  topRow: {
+    alignItems: "flex-start",
     flexDirection: "row",
     justifyContent: "space-between",
   },
   brand: {
-    color: colors.text,
-    fontSize: 30,
+    color: colors.primary,
+    fontSize: 34,
     fontWeight: "900",
     letterSpacing: 0,
   },
-  date: {
-    color: colors.muted,
-    fontSize: 15,
-    marginTop: spacing.xs,
-  },
-  statusCard: {
-    gap: spacing.xl,
-  },
-  statusTop: {
+  dateRow: {
     alignItems: "center",
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginTop: 26,
   },
-  statusLabel: {
-    color: colors.text,
-    fontSize: 25,
-    fontWeight: "900",
+  sun: {
+    color: colors.yellow,
+    fontSize: 22,
   },
-  statusText: {
+  dateText: {
     color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.sm,
-    maxWidth: 230,
+    fontSize: 17,
+    fontWeight: "700",
   },
-  statusMark: {
+  roundButton: {
     alignItems: "center",
-    backgroundColor: colors.surfaceSoft,
-    borderRadius: 28,
-    height: 56,
+    backgroundColor: colors.surfacePure,
+    borderRadius: 25,
+    height: 50,
     justifyContent: "center",
-    width: 56,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    width: 50,
   },
-  statusMarkDone: {
+  heroTitle: {
+    color: "#08090A",
+    fontSize: 34,
+    fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 43,
+    marginTop: spacing.xl,
+  },
+  heroSub: {
+    color: colors.muted,
+    fontSize: 17,
+    lineHeight: 24,
+    marginTop: spacing.sm,
+  },
+  bgBubble: {
     backgroundColor: colors.primaryMuted,
+    borderRadius: 90,
+    height: 150,
+    opacity: 0.74,
+    position: "absolute",
+    right: -56,
+    top: 134,
+    width: 150,
+    zIndex: -1,
   },
-  statusMarkInner: {
-    backgroundColor: colors.primary,
-    borderRadius: 9,
-    height: 18,
-    width: 18,
+  statusCard: {
+    marginTop: -2,
+    overflow: "hidden",
+    paddingBottom: spacing.lg,
   },
-  primaryButton: {
+  statusHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.md,
+    paddingRight: 112,
+  },
+  statusIcon: {
     alignItems: "center",
     backgroundColor: colors.primary,
-    borderRadius: radii.md,
-    paddingVertical: 17,
+    borderRadius: 13,
+    height: 46,
+    justifyContent: "center",
+    width: 46,
   },
-  primaryButtonText: {
-    color: colors.surfacePure,
+  statusCopy: {
+    flex: 1,
+  },
+  statusTitle: {
+    color: colors.text,
     fontSize: 20,
     fontWeight: "900",
   },
-  latestGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
-    marginTop: spacing.lg,
+  statusSub: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: spacing.xs,
   },
-  infoCell: {
-    backgroundColor: colors.surfaceSoft,
-    borderRadius: radii.md,
-    minWidth: "46%",
-    padding: spacing.lg,
+  mascot: {
+    height: 166,
+    position: "absolute",
+    right: -12,
+    top: 12,
+    width: 166,
+  },
+  summaryGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: spacing.xl,
+    paddingRight: 112,
+  },
+  infoItem: {
+    alignItems: "center",
+    minWidth: 62,
+  },
+  infoIcon: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 24,
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  infoValue: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "900",
+    marginTop: spacing.sm,
   },
   infoLabel: {
     color: colors.muted,
     fontSize: 13,
-    marginBottom: spacing.xs,
+    marginTop: 2,
   },
-  infoValue: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "800",
+  primaryButton: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    marginTop: spacing.xl,
+    paddingVertical: 18,
+    shadowColor: colors.primary,
+    shadowOffset: { height: 7, width: 0 },
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
   },
-  infoValueHighlight: {
-    color: colors.primaryDark,
+  primaryButtonText: {
+    color: colors.surfacePure,
+    fontSize: 22,
+    fontWeight: "900",
   },
-  emptyText: {
+  privacyRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
+    marginTop: spacing.lg,
+  },
+  shield: {
+    alignItems: "center",
+    borderColor: colors.primary,
+    borderRadius: 10,
+    borderWidth: 2,
+    height: 21,
+    justifyContent: "center",
+    width: 21,
+  },
+  privacyText: {
     color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.md,
+    fontSize: 14,
   },
-  weekDots: {
+  trendCard: {
+    marginTop: spacing.lg,
+  },
+  cardTitleRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  softIcon: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 24,
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  cardTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: "900",
+  },
+  weekGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: spacing.xl,
   },
-  dayItem: {
+  weekItem: {
     alignItems: "center",
-    gap: spacing.sm,
+    flex: 1,
   },
-  dayDot: {
+  weekCircle: {
+    alignItems: "center",
+    borderColor: colors.border,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    height: 24,
+    justifyContent: "center",
+    width: 24,
+  },
+  weekCircleActive: {
+    borderColor: colors.primary,
+  },
+  weekBar: {
     backgroundColor: colors.border,
-    borderRadius: 8,
-    height: 12,
-    width: 12,
+    borderRadius: radii.pill,
+    height: 42,
+    marginTop: spacing.sm,
+    width: 15,
   },
-  dayDotActive: {
+  weekBarActive: {
     backgroundColor: colors.primary,
+    height: 54,
   },
-  dayDotStrong: {
-    height: 16,
-    width: 16,
+  weekBarTall: {
+    height: 64,
   },
-  dayLabel: {
+  weekDate: {
     color: colors.muted,
     fontSize: 12,
+    marginTop: spacing.sm,
   },
-  helperText: {
+  weekDay: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  weekDateActive: {
+    color: colors.primary,
+    fontWeight: "900",
+  },
+  latestCard: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.md,
     marginTop: spacing.lg,
   },
-  recordRow: {
+  latestLeft: {
     alignItems: "center",
-    borderTopColor: colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    flex: 1,
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: spacing.md,
+    gap: spacing.md,
   },
-  recordMain: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  recordSub: {
+  latestText: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: spacing.xs,
   },
-  chevron: {
-    color: colors.subtle,
-    fontSize: 28,
+  detailButton: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  detailText: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: "900",
   },
 });
