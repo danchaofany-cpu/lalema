@@ -7,6 +7,18 @@ const inlineExpoRouterEnv = ({ types: t }) => ({
   visitor: {
     MemberExpression(memberPath, state) {
       const object = memberPath.node.object;
+      if (t.isMetaProperty(object) && object.meta.name === "import" && object.property.name === "meta") {
+        const key = memberPath.toComputedKey();
+        if (t.isStringLiteral(key) && key.value === "env") {
+          memberPath.replaceWith(
+            t.objectExpression([
+              t.objectProperty(t.identifier("MODE"), t.stringLiteral(process.env.NODE_ENV === "production" ? "production" : "development")),
+            ]),
+          );
+        }
+        return;
+      }
+
       if (!t.isMemberExpression(object)) {
         return;
       }
