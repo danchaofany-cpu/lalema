@@ -74,7 +74,7 @@ export default function TrendsScreen() {
         </View>
         <View style={styles.metricRow}>
           <Metric icon={<CheckSquare color={colors.surfacePure} size={25} strokeWidth={2.8} />} label="记录总数" value={`${trends.total}次`} active />
-          <Metric icon={<TextSearch color={colors.primary} size={25} strokeWidth={2.6} />} label="最常见类型" value={`${topType}型为主`} />
+          <Metric icon={<TextSearch color={colors.primary} size={25} strokeWidth={2.6} />} label="常见类型" value={`${topType}型`} />
           <Metric icon={<Moon color={colors.warning} size={25} strokeWidth={2.6} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
         </View>
       </Card>
@@ -150,9 +150,13 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
   return (
     <View style={styles.metric}>
       <View style={[styles.metricIcon, active && styles.metricIconActive, tone === "yellow" && styles.metricIconYellow]}>{icon}</View>
-      <View>
-        <Text style={styles.metricValue}>{value}</Text>
-        <Text style={styles.metricLabel}>{label}</Text>
+      <View style={styles.metricCopy}>
+        <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+          {value}
+        </Text>
+        <Text style={styles.metricLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+          {label}
+        </Text>
       </View>
     </View>
   );
@@ -268,10 +272,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
-    flexDirection: "row",
-    gap: 6,
-    minHeight: 68,
-    padding: 8,
+    gap: spacing.xs,
+    minHeight: 88,
+    paddingHorizontal: 4,
+    paddingVertical: spacing.sm,
   },
   metricIcon: {
     alignItems: "center",
@@ -287,15 +291,21 @@ const styles = StyleSheet.create({
   metricIconYellow: {
     backgroundColor: colors.yellowMuted,
   },
+  metricCopy: {
+    alignItems: "center",
+    width: "100%",
+  },
   metricValue: {
     color: colors.text,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "900",
+    textAlign: "center",
   },
   metricLabel: {
     color: colors.muted,
     fontSize: 11,
     marginTop: spacing.xs,
+    textAlign: "center",
   },
   cardHint: {
     color: colors.muted,
