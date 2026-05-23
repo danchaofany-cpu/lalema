@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { BookOpen, ChartPie, Home, UserRound } from "lucide-react-native";
+import { ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect } from "react";
 import { StyleSheet, Text, View, type ColorValue } from "react-native";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -40,10 +40,10 @@ export default function Layout() {
         tabBarItemStyle: styles.tabItem,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "首页", tabBarIcon: tabIcon(Home) }} />
+      <Tabs.Screen name="index" options={{ title: "今日", tabBarIcon: tabIcon(Home) }} />
       <Tabs.Screen name="trends" options={{ title: "趋势", tabBarIcon: tabIcon(ChartPie) }} />
-      <Tabs.Screen name="knowledge" options={{ title: "知识", tabBarIcon: tabIcon(BookOpen) }} />
       <Tabs.Screen name="profile" options={{ title: "我的", tabBarIcon: tabIcon(UserRound) }} />
+      <Tabs.Screen name="knowledge" options={{ href: null }} />
       <Tabs.Screen name="record" options={{ href: null }} />
       <Tabs.Screen name="history" options={{ href: null }} />
       <Tabs.Screen name="records/[id]" options={{ href: null }} />

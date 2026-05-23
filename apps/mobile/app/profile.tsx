@@ -1,4 +1,5 @@
-import { Bot, ChevronRight, Download, LockKeyhole, Settings, Sparkles, Trash2, UserRound, Bell } from "lucide-react-native";
+import { Bell, BookOpen, Bot, ChevronRight, Download, LockKeyhole, Settings, Sparkles, Trash2, UserRound } from "lucide-react-native";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Card } from "../src/components/ui";
@@ -43,10 +44,13 @@ export default function ProfileScreen() {
 
       <Card style={styles.group}>
         <Row Icon={LockKeyhole} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
-        <Row Icon={Sparkles} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态" />
         <Row Icon={Download} title="数据导出" body="导出本地记录，方便自己留存" />
-        <Pressable onPress={clearAllRecords}>
-          <Row Icon={Trash2} title="清空本地数据" body="删除本机记录前请谨慎确认" danger />
+      </Card>
+
+      <Card style={styles.group}>
+        <Row Icon={Sparkles} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态" />
+        <Pressable onPress={() => router.push("/knowledge")}>
+          <Row Icon={BookOpen} title="观察说明" body="Bristol 类型、颜色变化和习惯关联怎么看" />
         </Pressable>
       </Card>
 
@@ -73,13 +77,19 @@ export default function ProfileScreen() {
         </View>
         <ChevronRight color={colors.navInactive} size={25} strokeWidth={2.4} />
       </Card>
+
+      <Card style={styles.group}>
+        <Pressable onPress={clearAllRecords}>
+          <Row Icon={Trash2} title="清空本地数据" body="删除本机记录前请谨慎确认" danger last />
+        </Pressable>
+      </Card>
     </ScrollView>
   );
 }
 
-function Row({ Icon, title, body, danger = false }: { Icon: typeof Bot; title: string; body: string; danger?: boolean }) {
+function Row({ Icon, title, body, danger = false, last = false }: { Icon: typeof Bot; title: string; body: string; danger?: boolean; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, last && styles.rowLast]}>
       <View style={styles.rowIcon}>
         <Icon color={danger ? colors.danger : colors.primary} size={30} strokeWidth={2.5} />
       </View>
@@ -208,6 +218,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.md,
     paddingVertical: spacing.md,
+  },
+  rowLast: {
+    borderBottomWidth: 0,
   },
   rowIcon: {
     alignItems: "center",

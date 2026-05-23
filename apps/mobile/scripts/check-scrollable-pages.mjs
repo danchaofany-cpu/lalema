@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 const appDir = resolve(process.cwd(), "apps/mobile/app");
 const pages = ["index.tsx", "trends.tsx", "knowledge.tsx", "profile.tsx"];
+const visibleTabs = ['title: "今日"', 'title: "趋势"', 'title: "我的"'];
+const hiddenRoutes = ['name="knowledge" options={{ href: null }}'];
 const failures = [];
 
 for (const page of pages) {
@@ -13,9 +15,15 @@ for (const page of pages) {
 }
 
 const layoutSource = readFileSync(resolve(appDir, "_layout.tsx"), "utf8");
-for (const title of ['title: "首页"', 'title: "趋势"', 'title: "知识"', 'title: "我的"']) {
+for (const title of visibleTabs) {
   if (!layoutSource.includes(title)) {
     failures.push(`_layout.tsx missing visible tab ${title}`);
+  }
+}
+
+for (const route of hiddenRoutes) {
+  if (!layoutSource.includes(route)) {
+    failures.push(`_layout.tsx missing hidden route ${route}`);
   }
 }
 
