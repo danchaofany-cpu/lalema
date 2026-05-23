@@ -51,6 +51,7 @@ export default function RecordScreen() {
   const [analysisResult, setAnalysisResult] = useState<VisionAnalyzeResult | null>(null);
   const [photoRemoteKey, setPhotoRemoteKey] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
+  const [photoNotice, setPhotoNotice] = useState("");
 
   const toggleHabit = (habit: HabitTag) => {
     setHabits((current) => (current.includes(habit) ? current.filter((item) => item !== habit) : [...current, habit]));
@@ -58,30 +59,74 @@ export default function RecordScreen() {
 
   const pickImage = async () => {
     setPhotoError("");
+    setPhotoNotice("");
 
     if (!privacyAccepted) {
-      setPhotoError("请先确认照片隐私说明。");
+      setPhotoError("请先打开“识别后不保存照片”确认开关，再使用拍照辅助。你也可以直接手动记录。");
       return;
     }
 
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      setPhotoError("需要相机权限才能拍照记录。");
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setPhotoError(permission.canAskAgain ? "需要相机权限才能拍照识别。你仍然可以继续手动记录。" : "相机权限已被拒绝，请在系统设置中开启；现在仍可手动记录。");
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: false,
+        quality: 0.8,
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      });
+
+      if (!result.canceled) {
+        setSelectedPhoto(result.assets[0]?.uri ?? null);
+      }
+    } catch {
+      setPhotoError("无法打开相机。你可以从相册选择照片，或继续手动记录。");
+    }
+  };
+
+  const chooseImage = async () => {
+    setPhotoError("");
+    setPhotoNotice("");
+
+    if (!privacyAccepted) {
+      setPhotoError("请先打开“识别后不保存照片”确认开关，再使用照片辅助。你也可以直接手动记录。");
       return;
     }
 
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: false,
-      quality: 0.8,
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-    });
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setPhotoError(permission.canAskAgain ? "需要相册权限才能选择照片。你仍然可以继续手动记录。" : "相册权限已被拒绝，请在系统设置中开启；现在仍可手动记录。");
+        return;
+      }
 
-    if (!result.canceled) {
-      setPhotoLocalUri(result.assets[0]?.uri ?? null);
-      setPhotoRemoteKey(null);
-      setAnalysisExplanation("");
-      setAnalysisResult(null);
+      const result = await ImagePicker.launchImageLibraryAsync({
+        allowsEditing: false,
+        quality: 0.8,
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      });
+
+      if (!result.canceled) {
+        setSelectedPhoto(result.assets[0]?.uri ?? null);
+      }
+    } catch {
+      setPhotoError("无法打开相册。你仍然可以继续手动记录。");
     }
+  };
+
+  const setSelectedPhoto = (uri: string | null) => {
+    if (!uri) {
+      setPhotoError("没有读取到照片，请重新选择，或继续手动记录。");
+      return;
+    }
+    setPhotoLocalUri(uri);
+    setPhotoRemoteKey(null);
+    setAnalysisExplanation("");
+    setAnalysisResult(null);
+    setPhotoNotice("照片已准备好。可以点击“开始识别”，也可以直接手动调整后保存。");
   };
 
   const runPhotoAnalysis = async () => {
@@ -101,8 +146,12 @@ export default function RecordScreen() {
       setAnalysisExplanation(result.explanation);
       setAnalysisResult(result);
       setPhotoRemoteKey(result.photoRemoteKey);
-    } catch {
-      setPhotoError("AI 识别服务暂不可用，仍可手动保存记录。");
+      setPhotoNotice("识别完成。请按实际观察确认下方信息后保存。");
+    } catch (error) {
+      const message = error instanceof Error && error.message.includes("not configured")
+        ? "AI 识别服务还没有配置完成。你仍然可以手动选择信息并保存。"
+        : "AI 识别服务暂不可用。你仍然可以手动选择信息并保存。";
+      setPhotoError(message);
     } finally {
       setIsAnalyzing(false);
     }
@@ -164,9 +213,12 @@ export default function RecordScreen() {
             <Text style={styles.safePill}>更省心</Text>
           </View>
           <Text style={styles.cardBody}>拍照辅助填写类型、颜色和状态，保存前都可以自己调整。</Text>
-          <Pressable onPress={() => void pickImage()} style={styles.photoButton}>
+          <Pressable onPress={() => void pickImage()} style={[styles.photoButton, !privacyAccepted && styles.disabledButton]}>
             <Camera color={colors.surfacePure} size={20} strokeWidth={2.6} />
             <Text style={styles.photoButtonText}>拍照识别</Text>
+          </Pressable>
+          <Pressable onPress={() => void chooseImage()} style={[styles.albumButton, !privacyAccepted && styles.disabledButton]}>
+            <Text style={styles.albumButtonText}>从相册选择</Text>
           </Pressable>
           <Text style={styles.privacyHint}>照片仅用于识别，可选择不保存</Text>
         </View>
@@ -185,15 +237,18 @@ export default function RecordScreen() {
         </View>
       </Pressable>
 
+      {photoNotice ? <Text style={styles.noticeText}>{photoNotice}</Text> : null}
+      {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
+
       {photoLocalUri ? (
         <View style={styles.card}>
           <View style={styles.titleRow}>
             <Text style={styles.cardTitle}>AI 识别结果</Text>
-            <Pressable onPress={() => void runPhotoAnalysis()} style={styles.analyzeButton}>
-              <Text style={styles.analyzeText}>{isAnalyzing ? "识别中" : "重新识别"}</Text>
+            <Pressable disabled={isAnalyzing} onPress={() => void runPhotoAnalysis()} style={[styles.analyzeButton, isAnalyzing && styles.disabledButton]}>
+              <Text style={styles.analyzeText}>{isAnalyzing ? "识别中" : analysisResult ? "重新识别" : "开始识别"}</Text>
             </Pressable>
           </View>
-          {analysisExplanation ? <Text style={styles.analysisBox}>{analysisExplanation}</Text> : <Text style={styles.cardBody}>点击重新识别后，会自动填入下方类型与颜色。</Text>}
+          {analysisExplanation ? <Text style={styles.analysisBox}>{analysisExplanation}</Text> : <Text style={styles.cardBody}>点击开始识别后，会自动填入下方类型、颜色和状态。结果保存前都可以修改。</Text>}
           <View style={styles.optionGrid}>
             {retentionOptions.map((item) => (
               <Pressable
@@ -296,9 +351,7 @@ export default function RecordScreen() {
         </View>
       </View>
 
-      {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
-
-      <Pressable onPress={() => void save()} style={styles.saveButton}>
+      <Pressable disabled={isSaving} onPress={() => void save()} style={[styles.saveButton, isSaving && styles.disabledButton]}>
         <Check color={colors.surfacePure} size={23} strokeWidth={3} />
         <Text style={styles.saveText}>{isSaving ? "保存中" : "保存记录"}</Text>
       </Pressable>
@@ -399,6 +452,17 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "900",
   },
+  albumButton: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: radii.pill,
+    paddingVertical: spacing.md,
+  },
+  albumButtonText: {
+    color: colors.primaryDark,
+    fontSize: 15,
+    fontWeight: "900",
+  },
   privacyHint: {
     color: colors.subtle,
     fontSize: 12,
@@ -475,6 +539,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
+  },
+  disabledButton: {
+    opacity: 0.65,
   },
   analyzeText: {
     color: colors.primaryDark,
@@ -629,8 +696,26 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
   },
   error: {
+    backgroundColor: "#FFF1EF",
+    borderColor: "#F4C8C1",
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
     color: colors.danger,
     fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 21,
+    padding: spacing.md,
+  },
+  noticeText: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: "#D7EECF",
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 21,
+    padding: spacing.md,
   },
   saveButton: {
     alignItems: "center",
