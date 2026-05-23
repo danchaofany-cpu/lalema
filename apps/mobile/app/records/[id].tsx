@@ -1,11 +1,12 @@
 import type { BristolType, HabitTag, StoolTendency } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Check, ChevronLeft, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Screen } from "../../src/components/Screen";
 import { useRecordsStore } from "../../src/store/recordsStore";
-import { colors, spacing } from "../../src/theme";
+import { colors, radii, spacing } from "../../src/theme";
 
 const colorOptions = ["棕色", "深棕", "偏黄", "偏绿", "偏黑", "偏红"];
 const tendencyOptions: StoolTendency[] = ["正常", "偏干", "偏稀", "需留意"];
@@ -28,10 +29,12 @@ export default function RecordDetailScreen() {
   if (!id || !record || record.deletedAt !== null) {
     return (
       <Screen>
-        <Text style={styles.title}>记录不存在</Text>
-        <Text style={styles.subtitle}>这条记录可能已经被删除。</Text>
+        <View style={styles.header}>
+          <Text style={styles.title}>记录不存在</Text>
+          <Text style={styles.subtitle}>这条记录可能已经被删除。</Text>
+        </View>
         <Pressable onPress={() => router.replace("/history")} style={styles.saveButton}>
-          <Text style={styles.saveText}>返回历史</Text>
+          <Text style={styles.saveText}>返回最近记录</Text>
         </Pressable>
       </Screen>
     );
@@ -59,13 +62,18 @@ export default function RecordDetailScreen() {
 
   return (
     <Screen>
-      <View>
-        <Text style={styles.title}>编辑记录</Text>
-        <Text style={styles.subtitle}>修改后会更新本地 SQLite 记录。</Text>
+      <View style={styles.headerRow}>
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
+        </Pressable>
+        <View style={styles.headerCopy}>
+          <Text style={styles.title}>编辑记录～</Text>
+          <Text style={styles.subtitle}>按真实感受调整后保存</Text>
+        </View>
       </View>
 
       {record.inputType === "photo" && record.photoLocalUri ? (
-        <View style={styles.section}>
+        <View style={styles.card}>
           <Text style={styles.label}>本地照片</Text>
           <Image source={{ uri: record.photoLocalUri }} style={styles.preview} />
           <Text style={styles.subtitle}>
@@ -82,7 +90,7 @@ export default function RecordDetailScreen() {
         </View>
       ) : null}
 
-      <View style={styles.section}>
+      <View style={styles.card}>
         <Text style={styles.label}>Bristol 类型</Text>
         <View style={styles.grid}>
           {BRISTOL_TYPES.map((item) => (
@@ -101,7 +109,7 @@ export default function RecordDetailScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
+      <View style={styles.card}>
         <Text style={styles.label}>颜色</Text>
         <View style={styles.grid}>
           {colorOptions.map((item) => (
@@ -112,7 +120,7 @@ export default function RecordDetailScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
+      <View style={styles.card}>
         <Text style={styles.label}>状态倾向</Text>
         <View style={styles.grid}>
           {tendencyOptions.map((item) => (
@@ -123,7 +131,7 @@ export default function RecordDetailScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
+      <View style={styles.card}>
         <Text style={styles.label}>生活备注</Text>
         <View style={styles.grid}>
           {habitOptions.map((item) => (
@@ -134,7 +142,7 @@ export default function RecordDetailScreen() {
         </View>
       </View>
 
-      <View style={styles.section}>
+      <View style={styles.card}>
         <Text style={styles.label}>补充说明</Text>
         <TextInput
           multiline
@@ -147,10 +155,12 @@ export default function RecordDetailScreen() {
       </View>
 
       <Pressable onPress={save} style={styles.saveButton}>
+        <Check color={colors.surfacePure} size={22} strokeWidth={3} />
         <Text style={styles.saveText}>保存修改</Text>
       </Pressable>
 
       <Pressable onPress={remove} style={styles.deleteButton}>
+        <Trash2 color={colors.danger} size={20} strokeWidth={2.5} />
         <Text style={styles.deleteText}>删除记录</Text>
       </Pressable>
     </Screen>
@@ -158,10 +168,31 @@ export default function RecordDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    gap: spacing.xs,
+  },
+  headerRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    minHeight: 72,
+  },
+  backButton: {
+    alignItems: "center",
+    backgroundColor: colors.surfacePure,
+    borderRadius: 22,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  headerCopy: {
+    flex: 1,
+    marginLeft: spacing.md,
+  },
   title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "800",
+    color: colors.primary,
+    fontSize: 33,
+    fontWeight: "900",
+    letterSpacing: 0,
   },
   subtitle: {
     color: colors.muted,
@@ -169,8 +200,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: spacing.sm,
   },
-  section: {
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.md,
+    padding: spacing.lg,
   },
   label: {
     color: colors.text,
@@ -185,14 +221,15 @@ const styles = StyleSheet.create({
   option: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 8,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    minWidth: 96,
+    flexBasis: "30%",
+    flexGrow: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
   optionActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryMuted,
     borderColor: colors.primary,
   },
   optionText: {
@@ -206,12 +243,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   optionTextActive: {
-    color: colors.surface,
+    color: colors.primaryDark,
   },
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfacePure,
     borderColor: colors.border,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     color: colors.text,
     fontSize: 15,
@@ -222,7 +259,10 @@ const styles = StyleSheet.create({
   saveButton: {
     alignItems: "center",
     backgroundColor: colors.primary,
-    borderRadius: 8,
+    borderRadius: radii.pill,
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
     padding: spacing.lg,
   },
   saveText: {
@@ -232,10 +272,13 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderColor: colors.danger,
-    borderRadius: 8,
+    borderRadius: radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: "center",
     padding: spacing.lg,
   },
   deleteText: {
@@ -246,12 +289,14 @@ const styles = StyleSheet.create({
   preview: {
     aspectRatio: 1,
     backgroundColor: colors.border,
-    borderRadius: 8,
+    borderRadius: 18,
     width: "100%",
   },
   aiCard: {
     backgroundColor: colors.primaryMuted,
-    borderRadius: 8,
+    borderRadius: radii.card,
+    borderColor: "#D7EECF",
+    borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.sm,
     padding: spacing.lg,
   },

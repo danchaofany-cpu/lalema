@@ -122,13 +122,11 @@ export default function HomeScreen() {
             <Text style={styles.latestText}>{latest ? `${formatDate(new Date(latest.recordedAt))}　${formatTime(latest.recordedAt)} · ${latest.bristolType}型 · ${latest.color} · ${latest.tendency}` : "完成第一次记录后会显示在这里"}</Text>
           </View>
         </View>
-        {latest ? (
-          <Link href={`/records/${latest.id}`} asChild>
-            <Pressable style={styles.detailButton}>
-              <Text style={styles.detailText}>查看详情</Text>
-            </Pressable>
-          </Link>
-        ) : null}
+        <Link href={latest ? `/records/${latest.id}` : "/history"} asChild>
+          <Pressable style={styles.detailButton}>
+            <Text style={styles.detailText}>{latest ? "查看详情" : "查看记录"}</Text>
+          </Pressable>
+        </Link>
       </Card>
     </ScrollView>
   );

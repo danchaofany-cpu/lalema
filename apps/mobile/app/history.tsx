@@ -1,9 +1,10 @@
 import { type Href, useRouter } from "expo-router";
-import { StyleSheet, Text } from "react-native";
+import { Clock3 } from "lucide-react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { RecordSummary } from "../src/components/RecordSummary";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
-import { colors, spacing } from "../src/theme";
+import { colors, radii, spacing } from "../src/theme";
 
 export default function HistoryScreen() {
   const router = useRouter();
@@ -11,9 +12,18 @@ export default function HistoryScreen() {
 
   return (
     <Screen>
-      <Text style={styles.title}>历史记录</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>最近记录～</Text>
+        <Text style={styles.subtitle}>回看每一次顺手记录</Text>
+      </View>
       {records.length === 0 ? (
-        <Text style={styles.empty}>还没有历史记录。</Text>
+        <View style={styles.empty}>
+          <View style={styles.emptyIcon}>
+            <Clock3 color={colors.primary} size={28} strokeWidth={2.5} />
+          </View>
+          <Text style={styles.emptyTitle}>还没有记录</Text>
+          <Text style={styles.emptyText}>完成第一次记录后，会在这里按时间展示。</Text>
+        </View>
       ) : (
         records.map((record) => (
           <RecordSummary
@@ -28,19 +38,46 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "800",
+  header: {
+    gap: spacing.xs,
   },
-  empty: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+  title: {
+    color: colors.primary,
+    fontSize: 33,
+    fontWeight: "900",
+    letterSpacing: 0,
+  },
+  subtitle: {
     color: colors.muted,
     fontSize: 15,
     lineHeight: 22,
-    padding: spacing.lg,
+  },
+  empty: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm,
+    padding: spacing.xl,
+  },
+  emptyIcon: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 28,
+    height: 56,
+    justifyContent: "center",
+    width: 56,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  emptyText: {
+    color: colors.muted,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
   },
 });
