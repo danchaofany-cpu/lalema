@@ -1,5 +1,5 @@
 import { buildSevenDayTrends, type BristolType } from "@lalema/shared";
-import { CalendarDays, CheckSquare, ChartPie, Clock3, Moon, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
+import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -39,8 +39,10 @@ export default function TrendsScreen() {
   const records = useRecordsStore((state) => state.visibleRecords());
   const trends = buildSevenDayTrends(records);
   const total = Math.max(trends.total, 1);
+  const hasEnoughData = trends.total >= 5;
   const topType = bristolTypes.reduce((best, type) => (trends.bristolDistribution[type] > trends.bristolDistribution[best] ? type : best), 4);
   const topTimeKey = Object.entries(trends.timeOfDayDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] as keyof typeof timeLabel | undefined;
+  const overviewText = hasEnoughData ? trends.summary : `近 7 天记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`;
 
   const countForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
 
@@ -66,7 +68,7 @@ export default function TrendsScreen() {
         <View style={styles.overviewTop}>
           <View>
             <Text style={styles.cardTitle}>本周概览～</Text>
-            <Text style={styles.overviewText}>{trends.summary}</Text>
+            <Text style={styles.overviewText}>{overviewText}</Text>
           </View>
           <View style={styles.mascotFrame}>
             <Image source={trendsMascot} style={styles.mascot} />
@@ -99,49 +101,63 @@ export default function TrendsScreen() {
         </View>
       </Card>
 
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Bristol 类型分布～</Text>
-        <View style={styles.bristolBlock}>
-          <View style={styles.donut}>
-            <View style={styles.donutCenter}>
-              <Text style={styles.donutType}>{topType}型</Text>
-              <Text style={styles.donutPercent}>{Math.round((trends.bristolDistribution[topType] / total) * 100)}%</Text>
-            </View>
+      {!hasEnoughData ? (
+        <Card style={styles.lowDataCard}>
+          <View style={styles.lowDataIcon}>
+            <NotebookPen color={colors.primary} size={28} strokeWidth={2.5} />
           </View>
-          <View style={styles.distList}>
-            {bristolTypes.map((type) => {
-              const percent = Math.round((trends.bristolDistribution[type] / total) * 100);
-              return (
-                <View key={type} style={styles.distRow}>
-                  <Text style={[styles.distLabel, type === topType && styles.activeText]}>{type}型</Text>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, type === topType && styles.fillActive, { width: `${percent}%` }]} />
-                  </View>
-                  <Text style={[styles.percent, type === topType && styles.activeText]}>{percent}%</Text>
+          <View style={styles.lowDataCopy}>
+            <Text style={styles.lowDataTitle}>记录还不多</Text>
+            <Text style={styles.lowDataBody}>再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。</Text>
+          </View>
+        </Card>
+      ) : (
+        <>
+          <Card style={styles.card}>
+            <Text style={styles.cardTitle}>Bristol 类型分布～</Text>
+            <View style={styles.bristolBlock}>
+              <View style={styles.donut}>
+                <View style={styles.donutCenter}>
+                  <Text style={styles.donutType}>{topType}型</Text>
+                  <Text style={styles.donutPercent}>{Math.round((trends.bristolDistribution[topType] / total) * 100)}%</Text>
                 </View>
-              );
-            })}
-          </View>
-        </View>
-      </Card>
-
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>时段分布～</Text>
-        <View style={styles.timeGrid}>
-          {timeCards.map(({ key, label, Icon }) => {
-            const value = trends.timeOfDayDistribution[key];
-            const percent = Math.round((value / total) * 100);
-            const active = key === topTimeKey;
-            return (
-              <View key={key} style={[styles.timeCard, active && styles.timeCardActive]}>
-                <Icon color={active ? colors.primary : colors.warning} size={27} strokeWidth={2.5} />
-                <Text style={[styles.timeLabel, active && styles.activeText]}>{label}</Text>
-                <Text style={[styles.timeValue, active && styles.activeText]}>{percent}%</Text>
               </View>
-            );
-          })}
-        </View>
-      </Card>
+              <View style={styles.distList}>
+                {bristolTypes.map((type) => {
+                  const percent = Math.round((trends.bristolDistribution[type] / total) * 100);
+                  return (
+                    <View key={type} style={styles.distRow}>
+                      <Text style={[styles.distLabel, type === topType && styles.activeText]}>{type}型</Text>
+                      <View style={styles.track}>
+                        <View style={[styles.fill, type === topType && styles.fillActive, { width: `${percent}%` }]} />
+                      </View>
+                      <Text style={[styles.percent, type === topType && styles.activeText]}>{percent}%</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          </Card>
+
+          <Card style={styles.card}>
+            <Text style={styles.cardTitle}>时段分布～</Text>
+            <View style={styles.timeGrid}>
+              {timeCards.map(({ key, label, Icon }) => {
+                const value = trends.timeOfDayDistribution[key];
+                const percent = Math.round((value / total) * 100);
+                const active = key === topTimeKey;
+                return (
+                  <View key={key} style={[styles.timeCard, active && styles.timeCardActive]}>
+                    <Icon color={active ? colors.primary : colors.warning} size={27} strokeWidth={2.5} />
+                    <Text style={[styles.timeLabel, active && styles.activeText]}>{label}</Text>
+                    <Text style={[styles.timeValue, active && styles.activeText]}>{percent}%</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </Card>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -311,6 +327,33 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 15,
     marginTop: -spacing.xs,
+  },
+  lowDataCard: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.lg,
+  },
+  lowDataIcon: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 28,
+    height: 56,
+    justifyContent: "center",
+    width: 56,
+  },
+  lowDataCopy: {
+    flex: 1,
+  },
+  lowDataTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  lowDataBody: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: spacing.xs,
   },
   frequencyChart: {
     alignItems: "flex-end",

@@ -127,13 +127,16 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={styles.reminderCard}>
-        <View style={styles.rowIcon}>
-          <Bell color={colors.primary} size={30} strokeWidth={2.5} />
-        </View>
-        <View style={styles.rowCopy}>
-          <Text style={styles.rowTitle}>变化提醒设置</Text>
-          <Text style={styles.rowBody}>当最近记录出现明显变化时提醒你留意</Text>
-        </View>
+        <Pressable onPress={() => router.push("/reminder-info")} style={styles.reminderInfo}>
+          <View style={styles.rowIcon}>
+            <Bell color={colors.primary} size={30} strokeWidth={2.5} />
+          </View>
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitle}>变化提醒设置</Text>
+            <Text style={styles.rowBody}>当最近记录出现明显变化时提醒你留意</Text>
+          </View>
+          <ChevronRight color={colors.navInactive} size={24} strokeWidth={2.4} />
+        </Pressable>
         <Pressable onPress={() => setReminderEnabled((value) => !value)} style={[styles.switchTrack, reminderEnabled && styles.switchActive]}>
           <View style={[styles.switchThumb, reminderEnabled && styles.switchThumbActive]} />
         </Pressable>
@@ -334,7 +337,13 @@ const styles = StyleSheet.create({
   reminderCard: {
     alignItems: "center",
     flexDirection: "row",
-    gap: spacing.lg,
+    gap: spacing.md,
+  },
+  reminderInfo: {
+    alignItems: "center",
+    flex: 1,
+    flexDirection: "row",
+    gap: spacing.md,
   },
   switchTrack: {
     backgroundColor: colors.border,
