@@ -1,0 +1,118 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const root = process.cwd();
+const failures = [];
+const warnings = [];
+
+const read = (path) => readFileSync(resolve(root, path), "utf8");
+const requireIncludes = (path, snippets) => {
+  const source = read(path);
+  for (const snippet of snippets) {
+    if (!source.includes(snippet)) {
+      failures.push(`${path} missing: ${snippet}`);
+    }
+  }
+};
+
+const appConfig = JSON.parse(read("apps/mobile/app.json"));
+const expo = appConfig.expo ?? {};
+const infoPlist = expo.ios?.infoPlist ?? {};
+const androidPermissions = expo.android?.permissions ?? [];
+
+if (expo.name !== "拉了吗") {
+  failures.push("apps/mobile/app.json expo.name must be 拉了吗");
+}
+
+if (expo.userInterfaceStyle !== "light") {
+  failures.push("apps/mobile/app.json must stay in light mode for the current design system");
+}
+
+for (const key of ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription"]) {
+  const value = infoPlist[key];
+  if (!value || !value.includes("辅助填写")) {
+    failures.push(`apps/mobile/app.json ${key} must explain photo use as auxiliary record filling`);
+  }
+}
+
+for (const permission of ["CAMERA", "READ_MEDIA_IMAGES"]) {
+  if (!androidPermissions.includes(permission)) {
+    failures.push(`apps/mobile/app.json android.permissions missing ${permission}`);
+  }
+}
+
+requireIncludes("apps/mobile/app/_layout.tsx", [
+  'title: "今日"',
+  'title: "趋势"',
+  'title: "我的"',
+  'name="privacy" options={{ href: null }}',
+  'name="ai-info" options={{ href: null }}',
+  'name="about" options={{ href: null }}',
+  'name="reminder-info" options={{ href: null }}',
+]);
+
+requireIncludes("apps/mobile/app/record.tsx", [
+  "requestCameraPermissionsAsync",
+  "requestMediaLibraryPermissionsAsync",
+  "从相册选择",
+  "AI 识别服务暂不可用",
+  "你仍然可以手动",
+  "disabledButton",
+]);
+
+requireIncludes("apps/mobile/app/profile.tsx", [
+  "导出 JSON",
+  "导出 CSV",
+  "confirmClearAllRecords",
+  "buildRecordsExportPayload",
+  "buildRecordsCsv",
+]);
+
+requireIncludes("packages/shared/src/recordsExport.ts", [
+  "buildRecordsExportPayload",
+  "buildRecordsCsv",
+  "escapeCsvCell",
+]);
+
+requireIncludes("apps/mobile/app/trends.tsx", [
+  "hasEnoughData",
+  "记录还不多",
+  "继续记录几天后",
+]);
+
+requireIncludes("apps/mobile/app/privacy.tsx", ["本地保存", "照片处理", "数据导出", "清空数据"]);
+requireIncludes("apps/mobile/app/ai-info.tsx", ["识别内容", "结果需要确认", "失败也能继续", "不做诊断"]);
+requireIncludes("apps/mobile/app/reminder-info.tsx", ["提醒原则", "可能提醒的情况", "记录少时不提醒", "当前版本说明"]);
+requireIncludes("apps/mobile/app/about.tsx", ["产品定位", "适合怎么用", "当前版本", "重要说明"]);
+
+const checkLocalRoutes = async () => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
+  const routes = ["/", "/record", "/trends", "/profile", "/privacy", "/ai-info", "/about", "/reminder-info", "/history"];
+
+  try {
+    for (const route of routes) {
+      const response = await fetch(`http://localhost:8081${route}`, { signal: controller.signal });
+      if (response.status !== 200) {
+        failures.push(`Expo web route ${route} returned ${response.status}`);
+      }
+    }
+  } catch {
+    warnings.push("Expo server was not reachable at http://localhost:8081; skipped live route checks");
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+await checkLocalRoutes();
+
+for (const warning of warnings) {
+  console.warn(`Warning: ${warning}`);
+}
+
+if (failures.length > 0) {
+  console.error(failures.join("\n"));
+  process.exit(1);
+}
+
+console.log("Launch readiness check passed");
