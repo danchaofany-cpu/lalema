@@ -10,8 +10,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.lalema.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "拉了吗需要使用相机拍摄照片，用于生成本地排便记录。",
-        "NSPhotoLibraryUsageDescription": "拉了吗需要访问相册，以便你选择照片生成本地排便记录。"
+        "NSCameraUsageDescription": "拉了吗使用相机拍照辅助填写记录，保存前你可以修改结果。",
+        "NSPhotoLibraryUsageDescription": "拉了吗访问相册用于选择照片辅助填写记录，不会自动保存原图。"
       }
     },
     "android": {

@@ -1,3 +1,4 @@
+import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
 import { Bell, BookOpen, Bot, ChevronRight, Download, LockKeyhole, Settings, Sparkles, Trash2, UserRound } from "lucide-react-native";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -16,39 +17,52 @@ export default function ProfileScreen() {
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [actionMessage, setActionMessage] = useState("");
 
-  const buildExportPayload = () => ({
-    app: "拉了吗",
-    schemaVersion: 1,
-    exportedAt: new Date().toISOString(),
-    deviceId,
-    recordCount: visibleRecords.length,
-    note: "本导出包含本机排便记录文本数据与照片引用信息，不包含照片原图文件。",
-    records: visibleRecords,
-  });
+  const downloadWebFile = (content: string, fileName: string, type: string) => {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
-  const exportRecords = async () => {
-    const payload = buildExportPayload();
+  const exportJsonRecords = async () => {
+    const payload = buildRecordsExportPayload(visibleRecords, deviceId);
     const fileName = `lalema-records-${new Date().toISOString().slice(0, 10)}.json`;
     const json = JSON.stringify(payload, null, 2);
 
     try {
       if (Platform.OS === "web" && typeof document !== "undefined") {
-        const blob = new Blob([json], { type: "application/json;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        downloadWebFile(json, fileName, "application/json;charset=utf-8");
       } else {
         await Share.share({
           title: "导出拉了吗记录",
           message: json,
         });
       }
-      setActionMessage(`已准备导出 ${visibleRecords.length} 条本地记录`);
+      setActionMessage(`已准备导出 ${visibleRecords.length} 条本地记录 JSON`);
+    } catch {
+      setActionMessage("导出失败，请稍后再试");
+    }
+  };
+
+  const exportCsvRecords = async () => {
+    const fileName = `lalema-records-${new Date().toISOString().slice(0, 10)}.csv`;
+    const csv = `\uFEFF${buildRecordsCsv(visibleRecords)}`;
+
+    try {
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        downloadWebFile(csv, fileName, "text/csv;charset=utf-8");
+      } else {
+        await Share.share({
+          title: "导出拉了吗记录 CSV",
+          message: csv,
+        });
+      }
+      setActionMessage(`已准备导出 ${visibleRecords.length} 条本地记录 CSV`);
     } catch {
       setActionMessage("导出失败，请稍后再试");
     }
@@ -110,8 +124,11 @@ export default function ProfileScreen() {
         <Pressable onPress={() => router.push("/privacy")}>
           <Row Icon={LockKeyhole} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
         </Pressable>
-        <Pressable onPress={() => void exportRecords()}>
-          <Row Icon={Download} title="数据导出" body="导出本地记录，方便自己留存" last />
+        <Pressable onPress={() => void exportJsonRecords()}>
+          <Row Icon={Download} title="导出 JSON" body="完整备份本地记录，方便以后恢复或留存" />
+        </Pressable>
+        <Pressable onPress={() => void exportCsvRecords()}>
+          <Row Icon={Download} title="导出 CSV" body="用表格查看记录，适合自己整理分析" last />
         </Pressable>
       </Card>
 
