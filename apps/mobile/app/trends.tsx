@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   screen: {
     gap: spacing.lg,
     paddingBottom: 120,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 58,
   },
   header: {
@@ -176,12 +176,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.primary,
-    fontSize: 38,
+    fontSize: 34,
     fontWeight: "900",
   },
   subtitle: {
     color: colors.muted,
-    fontSize: 17,
+    fontSize: 16,
     lineHeight: 24,
     marginTop: spacing.sm,
   },
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     color: colors.primary,
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "900",
     paddingVertical: 10,
     textAlign: "center",
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   segmentText: {
     color: colors.muted,
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     paddingVertical: 11,
     textAlign: "center",
   },
@@ -230,11 +230,11 @@ const styles = StyleSheet.create({
     minHeight: 84,
   },
   mascotFrame: {
-    height: 104,
+    height: 86,
     position: "absolute",
-    right: -2,
-    top: -18,
-    width: 104,
+    right: 0,
+    top: -8,
+    width: 86,
   },
   mascot: {
     height: "100%",
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: colors.text,
-    fontSize: 21,
+    fontSize: 19,
     fontWeight: "900",
   },
   overviewText: {
@@ -254,11 +254,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     marginTop: spacing.md,
-    maxWidth: 232,
+    maxWidth: 196,
   },
   metricRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: 7,
     marginTop: spacing.md,
   },
   metric: {
@@ -269,17 +269,17 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     flexDirection: "row",
-    gap: spacing.sm,
-    minHeight: 72,
-    padding: spacing.sm,
+    gap: 6,
+    minHeight: 68,
+    padding: 8,
   },
   metricIcon: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
     borderRadius: 22,
-    height: 44,
+    height: 38,
     justifyContent: "center",
-    width: 44,
+    width: 38,
   },
   metricIconActive: {
     backgroundColor: colors.primary,
@@ -289,12 +289,12 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "900",
   },
   metricLabel: {
     color: colors.muted,
-    fontSize: 12,
+    fontSize: 11,
     marginTop: spacing.xs,
   },
   cardHint: {
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   frequencyChart: {
     alignItems: "flex-end",
     flexDirection: "row",
-    height: 146,
+    height: 136,
     justifyContent: "space-between",
   },
   freqItem: {
@@ -320,25 +320,25 @@ const styles = StyleSheet.create({
   freqBar: {
     backgroundColor: colors.border,
     borderRadius: radii.pill,
-    height: 42,
+    height: 36,
     marginTop: spacing.sm,
-    width: 15,
+    width: 14,
   },
   freqBarActive: {
     backgroundColor: colors.primary,
-    height: 56,
+    height: 48,
   },
   freqBarTall: {
-    height: 76,
+    height: 64,
   },
   freqDate: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 12,
     marginTop: spacing.md,
   },
   freqWeek: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 12,
     marginTop: 2,
   },
   activeText: {
@@ -348,33 +348,33 @@ const styles = StyleSheet.create({
   bristolBlock: {
     alignItems: "center",
     flexDirection: "row",
-    gap: spacing.lg,
+    gap: spacing.md,
   },
   donut: {
     alignItems: "center",
     borderColor: colors.primary,
-    borderRadius: 58,
-    borderWidth: 18,
-    height: 116,
+    borderRadius: 50,
+    borderWidth: 15,
+    height: 100,
     justifyContent: "center",
-    width: 116,
+    width: 100,
   },
   donutCenter: {
     alignItems: "center",
     backgroundColor: colors.surfacePure,
     borderRadius: 40,
-    height: 78,
+    height: 68,
     justifyContent: "center",
-    width: 78,
+    width: 68,
   },
   donutType: {
     color: colors.text,
-    fontSize: 23,
+    fontSize: 20,
     fontWeight: "900",
   },
   donutPercent: {
     color: colors.muted,
-    fontSize: 20,
+    fontSize: 17,
     marginTop: 2,
   },
   distList: {
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   },
   timeGrid: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: 7,
   },
   timeCard: {
     alignItems: "center",
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
   },
   timeLabel: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     marginTop: spacing.sm,
   },

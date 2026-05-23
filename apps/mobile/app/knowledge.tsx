@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   screen: {
     gap: spacing.lg,
     paddingBottom: 120,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 58,
   },
   hero: {
@@ -104,13 +104,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.primary,
-    fontSize: 46,
+    fontSize: 40,
     fontWeight: "900",
     letterSpacing: 0,
   },
   subtitle: {
     color: colors.muted,
-    fontSize: 19,
+    fontSize: 17,
     lineHeight: 26,
     marginTop: spacing.md,
   },
@@ -120,11 +120,11 @@ const styles = StyleSheet.create({
     top: 82,
   },
   mascotFrame: {
-    height: 150,
+    height: 122,
     position: "absolute",
-    right: -4,
-    top: 42,
-    width: 150,
+    right: 0,
+    top: 52,
+    width: 122,
   },
   mascot: {
     height: "100%",
@@ -152,21 +152,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
     borderRadius: 24,
-    height: 82,
+    height: 72,
     justifyContent: "center",
-    width: 82,
+    width: 72,
   },
   leadCopy: {
     flex: 1,
   },
   leadTitle: {
     color: colors.text,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "900",
   },
   leadBody: {
     color: colors.muted,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 24,
     marginTop: spacing.sm,
   },
@@ -177,16 +177,16 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
-    gap: spacing.lg,
-    padding: spacing.lg,
+    gap: spacing.md,
+    padding: spacing.md,
   },
   itemIcon: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
     borderRadius: 18,
-    height: 64,
+    height: 56,
     justifyContent: "center",
-    width: 64,
+    width: 56,
   },
   itemIconYellow: {
     backgroundColor: colors.yellowMuted,
@@ -196,12 +196,12 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     color: colors.text,
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "900",
   },
   itemBody: {
     color: colors.muted,
-    fontSize: 15,
+    fontSize: 14,
     lineHeight: 22,
     marginTop: spacing.xs,
   },
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   },
   noticeTitle: {
     color: colors.primaryDark,
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "900",
   },
   noticeBody: {

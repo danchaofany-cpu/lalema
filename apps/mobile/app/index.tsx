@@ -10,6 +10,7 @@ const homeMascot = require("../assets/mascot/home.png");
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
+const formatShortDate = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 
 const recentDays = () => {
@@ -103,7 +104,7 @@ export default function HomeScreen() {
               <View key={day.toISOString()} style={styles.weekItem}>
                 <View style={[styles.weekCircle, active && styles.weekCircleActive]}>{active ? <Smile color={colors.primary} size={15} strokeWidth={2.6} /> : null}</View>
                 <View style={[styles.weekBar, active && styles.weekBarActive, count > 1 && styles.weekBarTall]} />
-                <Text style={[styles.weekDate, isToday && styles.weekDateActive]}>{formatDate(day)}</Text>
+              <Text style={[styles.weekDate, isToday && styles.weekDateActive]}>{formatShortDate(day)}</Text>
                 <Text style={[styles.weekDay, isToday && styles.weekDateActive]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
               </View>
             );
@@ -150,7 +151,7 @@ const styles = StyleSheet.create({
   },
   screen: {
     paddingBottom: 120,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 56,
   },
   hero: {
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   },
   brand: {
     color: colors.primary,
-    fontSize: 34,
+    fontSize: 31,
     fontWeight: "900",
     letterSpacing: 0,
   },
@@ -179,7 +180,7 @@ const styles = StyleSheet.create({
   },
   dateText: {
     color: colors.muted,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
   },
   roundButton: {
@@ -195,15 +196,15 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     color: "#08090A",
-    fontSize: 34,
+    fontSize: 30,
     fontWeight: "900",
     letterSpacing: 0,
-    lineHeight: 43,
+    lineHeight: 38,
     marginTop: spacing.xl,
   },
   heroSub: {
     color: colors.muted,
-    fontSize: 17,
+    fontSize: 16,
     lineHeight: 24,
     marginTop: spacing.sm,
   },
@@ -227,22 +228,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     gap: spacing.md,
-    paddingRight: 118,
+    paddingRight: 92,
   },
   statusIcon: {
     alignItems: "center",
     backgroundColor: colors.primary,
     borderRadius: 13,
-    height: 46,
+    height: 44,
     justifyContent: "center",
-    width: 46,
+    width: 44,
   },
   statusCopy: {
     flex: 1,
   },
   statusTitle: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "900",
   },
   statusSub: {
@@ -252,11 +253,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   mascotFrame: {
-    height: 150,
+    height: 104,
     position: "absolute",
-    right: -4,
+    right: 4,
     top: 18,
-    width: 150,
+    width: 104,
   },
   mascot: {
     height: "100%",
@@ -267,23 +268,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: spacing.xl,
-    paddingRight: 122,
+    paddingRight: 0,
   },
   infoItem: {
     alignItems: "center",
-    minWidth: 62,
+    flex: 1,
+    minWidth: 0,
   },
   infoIcon: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
     borderRadius: 24,
-    height: 48,
+    height: 43,
     justifyContent: "center",
-    width: 48,
+    width: 43,
   },
   infoValue: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
     marginTop: spacing.sm,
   },
@@ -305,7 +307,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: colors.surfacePure,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "900",
   },
   privacyRow: {
@@ -346,13 +348,13 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "900",
   },
   weekGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
   weekItem: {
     alignItems: "center",
@@ -363,9 +365,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 12,
     borderWidth: 1.5,
-    height: 24,
+    height: 21,
     justifyContent: "center",
-    width: 24,
+    width: 21,
   },
   weekCircleActive: {
     borderColor: colors.primary,
@@ -373,16 +375,16 @@ const styles = StyleSheet.create({
   weekBar: {
     backgroundColor: colors.border,
     borderRadius: radii.pill,
-    height: 42,
+    height: 36,
     marginTop: spacing.sm,
-    width: 15,
+    width: 14,
   },
   weekBarActive: {
     backgroundColor: colors.primary,
-    height: 54,
+    height: 47,
   },
   weekBarTall: {
-    height: 64,
+    height: 56,
   },
   weekDate: {
     color: colors.muted,
@@ -412,7 +414,7 @@ const styles = StyleSheet.create({
   },
   latestText: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 13,
     lineHeight: 20,
     marginTop: spacing.xs,
   },

@@ -55,14 +55,14 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.card,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.xl,
+    padding: spacing.lg,
   },
   header: {
     gap: spacing.xs,
   },
   headerTitle: {
     color: colors.primary,
-    fontSize: 38,
+    fontSize: 34,
     fontWeight: "900",
     letterSpacing: 0,
   },
