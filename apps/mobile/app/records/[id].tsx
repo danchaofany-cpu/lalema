@@ -3,7 +3,7 @@ import { BRISTOL_TYPES } from "@lalema/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Check, ChevronLeft, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Screen } from "../../src/components/Screen";
 import { useRecordsStore } from "../../src/store/recordsStore";
 import { colors, radii, spacing } from "../../src/theme";
@@ -58,6 +58,20 @@ export default function RecordDetailScreen() {
   const remove = () => {
     deleteRecord(id);
     router.replace("/history");
+  };
+
+  const confirmRemove = () => {
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      if (window.confirm("确认删除这条记录吗？此操作无法撤销。")) {
+        remove();
+      }
+      return;
+    }
+
+    Alert.alert("删除这条记录？", "删除后无法撤销，建议确认不再需要后再操作。", [
+      { text: "取消", style: "cancel" },
+      { text: "删除", style: "destructive", onPress: remove },
+    ]);
   };
 
   return (
@@ -159,7 +173,7 @@ export default function RecordDetailScreen() {
         <Text style={styles.saveText}>保存修改</Text>
       </Pressable>
 
-      <Pressable onPress={remove} style={styles.deleteButton}>
+      <Pressable onPress={confirmRemove} style={styles.deleteButton}>
         <Trash2 color={colors.danger} size={20} strokeWidth={2.5} />
         <Text style={styles.deleteText}>删除记录</Text>
       </Pressable>

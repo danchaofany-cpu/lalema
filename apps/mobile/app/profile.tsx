@@ -107,7 +107,9 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={styles.group}>
-        <Row Icon={LockKeyhole} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
+        <Pressable onPress={() => router.push("/privacy")}>
+          <Row Icon={LockKeyhole} title="隐私说明" body="你的记录默认保存在本地，照片可选择不保存" />
+        </Pressable>
         <Pressable onPress={() => void exportRecords()}>
           <Row Icon={Download} title="数据导出" body="导出本地记录，方便自己留存" last />
         </Pressable>
@@ -116,7 +118,9 @@ export default function ProfileScreen() {
       {actionMessage ? <Text style={styles.actionMessage}>{actionMessage}</Text> : null}
 
       <Card style={styles.group}>
-        <Row Icon={Sparkles} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态" />
+        <Pressable onPress={() => router.push("/ai-info")}>
+          <Row Icon={Sparkles} title="AI 识别说明" body="拍照识别仅用于辅助判断类型、颜色和状态" />
+        </Pressable>
         <Pressable onPress={() => router.push("/knowledge")}>
           <Row Icon={BookOpen} title="观察说明" body="Bristol 类型、颜色变化和习惯关联怎么看" />
         </Pressable>
@@ -135,7 +139,8 @@ export default function ProfileScreen() {
         </Pressable>
       </Card>
 
-      <Card style={styles.aboutCard}>
+      <Pressable onPress={() => router.push("/about")}>
+        <Card style={styles.aboutCard}>
         <View style={styles.rowIcon}>
           <UserRound color={colors.primary} size={30} strokeWidth={2.5} />
         </View>
@@ -144,7 +149,8 @@ export default function ProfileScreen() {
           <Text style={styles.rowBody}>轻量观察，不做诊断</Text>
         </View>
         <ChevronRight color={colors.navInactive} size={25} strokeWidth={2.4} />
-      </Card>
+        </Card>
+      </Pressable>
 
       <Card style={styles.group}>
         <Pressable onPress={confirmClearAllRecords}>
