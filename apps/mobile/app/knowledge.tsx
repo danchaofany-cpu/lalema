@@ -43,7 +43,9 @@ export default function KnowledgeScreen() {
         <View style={styles.sparkle}>
           <Sparkles color={colors.warning} size={22} strokeWidth={2.6} />
         </View>
-        <Image source={knowledgeMascot} style={styles.mascot} />
+        <View style={styles.mascotFrame}>
+          <Image source={knowledgeMascot} style={styles.mascot} />
+        </View>
         <View style={styles.bgShape} />
       </View>
 
@@ -117,12 +119,17 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 82,
   },
-  mascot: {
-    height: 178,
+  mascotFrame: {
+    height: 150,
     position: "absolute",
     right: -4,
-    top: 28,
-    width: 178,
+    top: 42,
+    width: 150,
+  },
+  mascot: {
+    height: "100%",
+    resizeMode: "contain",
+    width: "100%",
   },
   bgShape: {
     backgroundColor: colors.primaryMuted,

@@ -158,8 +158,9 @@ const styles = StyleSheet.create({
     width: 136,
   },
   avatar: {
-    height: 148,
-    width: 148,
+    height: 126,
+    resizeMode: "contain",
+    width: 126,
   },
   profileCopy: {
     flex: 1,

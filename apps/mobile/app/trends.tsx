@@ -68,7 +68,9 @@ export default function TrendsScreen() {
             <Text style={styles.cardTitle}>本周概览～</Text>
             <Text style={styles.overviewText}>{trends.summary}</Text>
           </View>
-          <Image source={trendsMascot} style={styles.mascot} />
+          <View style={styles.mascotFrame}>
+            <Image source={trendsMascot} style={styles.mascot} />
+          </View>
         </View>
         <View style={styles.metricRow}>
           <Metric icon={<CheckSquare color={colors.surfacePure} size={25} strokeWidth={2.8} />} label="记录总数" value={`${trends.total}次`} active />
@@ -227,12 +229,17 @@ const styles = StyleSheet.create({
   overviewTop: {
     minHeight: 84,
   },
-  mascot: {
-    height: 124,
+  mascotFrame: {
+    height: 104,
     position: "absolute",
-    right: -12,
-    top: -28,
-    width: 124,
+    right: -2,
+    top: -18,
+    width: 104,
+  },
+  mascot: {
+    height: "100%",
+    resizeMode: "contain",
+    width: "100%",
   },
   card: {
     gap: spacing.md,

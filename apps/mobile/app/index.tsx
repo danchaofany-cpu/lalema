@@ -63,7 +63,9 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <Image source={homeMascot} style={styles.mascot} />
+        <View style={styles.mascotFrame}>
+          <Image source={homeMascot} style={styles.mascot} />
+        </View>
 
         <View style={styles.summaryGrid}>
           <Info icon={<Clock3 color={colors.primary} size={24} />} label="时间" value={latest ? formatTime(latest.recordedAt) : "--:--"} />
@@ -225,7 +227,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     gap: spacing.md,
-    paddingRight: 112,
+    paddingRight: 118,
   },
   statusIcon: {
     alignItems: "center",
@@ -249,18 +251,23 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: spacing.xs,
   },
-  mascot: {
-    height: 166,
+  mascotFrame: {
+    height: 150,
     position: "absolute",
-    right: -12,
-    top: 12,
-    width: 166,
+    right: -4,
+    top: 18,
+    width: 150,
+  },
+  mascot: {
+    height: "100%",
+    resizeMode: "contain",
+    width: "100%",
   },
   summaryGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: spacing.xl,
-    paddingRight: 112,
+    paddingRight: 122,
   },
   infoItem: {
     alignItems: "center",
