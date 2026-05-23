@@ -48,6 +48,7 @@ export const DEFAULT_DEVICE_ID = "guest-device";
 export type CreateManualRecordInput = {
   bristolType: BristolType;
   color: string;
+  tendency?: StoolTendency;
   recordedAt: string;
   notes: string;
   habits: HabitTag[];
@@ -65,6 +66,7 @@ export type CreatePhotoRecordInput = CreateManualRecordInput & {
 export type UpdateManualRecordInput = {
   bristolType: BristolType;
   color: string;
+  tendency?: StoolTendency;
   notes: string;
   habits: HabitTag[];
 };
@@ -98,7 +100,7 @@ export const createManualRecord = (input: CreateManualRecordInput): BowelRecord 
     bristolType: input.bristolType,
     color: input.color,
     shape: getBristolLabel(input.bristolType),
-    tendency: summarizeTendency(input.bristolType),
+    tendency: input.tendency ?? summarizeTendency(input.bristolType),
     confidence: 1,
     aiExplanation: "",
     userEdited: true,
@@ -137,7 +139,7 @@ export const updateManualRecord = (record: BowelRecord, input: UpdateManualRecor
     bristolType: input.bristolType,
     color: input.color,
     shape: getBristolLabel(input.bristolType),
-    tendency: summarizeTendency(input.bristolType),
+    tendency: input.tendency ?? summarizeTendency(input.bristolType),
     notes: input.notes,
     habits: input.habits,
     userEdited: true,

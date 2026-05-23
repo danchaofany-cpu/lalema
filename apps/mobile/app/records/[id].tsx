@@ -1,4 +1,4 @@
-import type { BristolType, HabitTag } from "@lalema/shared";
+import type { BristolType, HabitTag, StoolTendency } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -8,6 +8,7 @@ import { useRecordsStore } from "../../src/store/recordsStore";
 import { colors, spacing } from "../../src/theme";
 
 const colorOptions = ["棕色", "深棕", "偏黄", "偏绿", "偏黑", "偏红"];
+const tendencyOptions: StoolTendency[] = ["正常", "偏干", "偏稀", "需留意"];
 const habitOptions: HabitTag[] = ["饮水充足", "饮水较少", "辛辣", "油腻", "蔬果", "运动", "熬夜", "压力"];
 
 export default function RecordDetailScreen() {
@@ -20,6 +21,7 @@ export default function RecordDetailScreen() {
   const initial = useMemo(() => record, [record]);
   const [bristolType, setBristolType] = useState<BristolType>(initial?.bristolType ?? 4);
   const [color, setColor] = useState(initial?.color ?? "棕色");
+  const [tendency, setTendency] = useState<StoolTendency>(initial?.tendency ?? "正常");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [habits, setHabits] = useState<HabitTag[]>(initial?.habits ?? []);
 
@@ -43,6 +45,7 @@ export default function RecordDetailScreen() {
     updateRecord(id, {
       bristolType,
       color,
+      tendency,
       notes,
       habits,
     });
@@ -85,7 +88,10 @@ export default function RecordDetailScreen() {
           {BRISTOL_TYPES.map((item) => (
             <Pressable
               key={item.value}
-              onPress={() => setBristolType(item.value)}
+              onPress={() => {
+                setBristolType(item.value);
+                setTendency(item.tendency);
+              }}
               style={[styles.option, bristolType === item.value && styles.optionActive]}
             >
               <Text style={[styles.optionText, bristolType === item.value && styles.optionTextActive]}>{item.value} 型</Text>
@@ -101,6 +107,17 @@ export default function RecordDetailScreen() {
           {colorOptions.map((item) => (
             <Pressable key={item} onPress={() => setColor(item)} style={[styles.option, color === item && styles.optionActive]}>
               <Text style={[styles.optionText, color === item && styles.optionTextActive]}>{item}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>状态倾向</Text>
+        <View style={styles.grid}>
+          {tendencyOptions.map((item) => (
+            <Pressable key={item} onPress={() => setTendency(item)} style={[styles.option, tendency === item && styles.optionActive]}>
+              <Text style={[styles.optionText, tendency === item && styles.optionTextActive]}>{item}</Text>
             </Pressable>
           ))}
         </View>

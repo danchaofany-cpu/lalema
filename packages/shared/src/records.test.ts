@@ -44,6 +44,19 @@ describe("record domain helpers", () => {
     expect(record.lastSyncedAt).toBeNull();
   });
 
+  it("allows users to confirm an explicit tendency", () => {
+    const record = createManualRecord({
+      bristolType: 4,
+      color: "棕色",
+      tendency: "需留意",
+      recordedAt: "2026-05-21T10:00:00.000Z",
+      notes: "今天感觉和平时不太一样",
+      habits: [],
+    });
+
+    expect(record.tendency).toBe("需留意");
+  });
+
   it("creates a local photo record with explicit retention", () => {
     const record = createPhotoRecord({
       bristolType: 4,
@@ -78,6 +91,7 @@ describe("record domain helpers", () => {
     const updated = updateManualRecord(record, {
       bristolType: 2,
       color: "深棕",
+      tendency: "需留意",
       notes: "今天喝水少",
       habits: ["饮水较少"],
     });
@@ -85,7 +99,7 @@ describe("record domain helpers", () => {
     expect(updated.id).toBe(record.id);
     expect(updated.bristolType).toBe(2);
     expect(updated.shape).toBe("块状");
-    expect(updated.tendency).toBe("偏干");
+    expect(updated.tendency).toBe("需留意");
     expect(updated.color).toBe("深棕");
     expect(updated.notes).toBe("今天喝水少");
     expect(updated.habits).toEqual(["饮水较少"]);

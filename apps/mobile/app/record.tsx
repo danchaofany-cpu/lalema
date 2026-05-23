@@ -1,17 +1,18 @@
-import type { BristolType, HabitTag, PhotoRetention, VisionAnalyzeResult } from "@lalema/shared";
+import type { BristolType, HabitTag, PhotoRetention, StoolTendency, VisionAnalyzeResult } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
+import { Camera, Check, Clock3, NotebookPen, ShieldCheck } from "lucide-react-native";
 import { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { Screen } from "../src/components/Screen";
 import { useRecordsStore } from "../src/store/recordsStore";
-import { colors, spacing } from "../src/theme";
+import { colors, radii, spacing } from "../src/theme";
 
 const colorOptions = ["黄色", "黄褐色", "深棕色", "偏绿"];
-const tendencyOptions = ["正常", "稍干", "偏稀", "便秘倾向"];
+const tendencyOptions: StoolTendency[] = ["正常", "偏干", "偏稀", "需留意"];
 const habitOptions: HabitTag[] = ["饮水较少", "辛辣", "熬夜", "压力", "运动"];
 const retentionOptions: Array<{ value: PhotoRetention; label: string }> = [
   { value: "no_upload", label: "识别后不保存照片" },
@@ -38,6 +39,7 @@ export default function RecordScreen() {
   const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
   const [bristolType, setBristolType] = useState<BristolType>(4);
   const [color, setColor] = useState("黄褐色");
+  const [tendency, setTendency] = useState<StoolTendency>("正常");
   const [notes, setNotes] = useState("");
   const [habits, setHabits] = useState<HabitTag[]>([]);
   const [privacyAccepted, setPrivacyAccepted] = useState(true);
@@ -95,6 +97,7 @@ export default function RecordScreen() {
       const result = await analyzeUploadedPhoto(photoLocalUri);
       setBristolType(result.bristolType);
       setColor(result.color);
+      setTendency(result.tendency);
       setAnalysisExplanation(result.explanation);
       setAnalysisResult(result);
       setPhotoRemoteKey(result.photoRemoteKey);
@@ -114,6 +117,7 @@ export default function RecordScreen() {
     const payload = {
       bristolType,
       color,
+      tendency,
       recordedAt: new Date().toISOString(),
       notes,
       habits,
@@ -148,8 +152,8 @@ export default function RecordScreen() {
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>记录一次</Text>
-          <Text style={styles.subtitle}>快速记一下，不用很复杂</Text>
+          <Text style={styles.title}>记一下～</Text>
+          <Text style={styles.subtitle}>顺手记录身体信号</Text>
         </View>
       </View>
 
@@ -159,19 +163,22 @@ export default function RecordScreen() {
             <Text style={styles.cardTitle}>拍照识别</Text>
             <Text style={styles.safePill}>更省心</Text>
           </View>
-          <Text style={styles.cardBody}>拍一张便便照片，AI 帮你识别类型、颜色和状态</Text>
+          <Text style={styles.cardBody}>拍照辅助填写类型、颜色和状态，保存前都可以自己调整。</Text>
           <Pressable onPress={() => void pickImage()} style={styles.photoButton}>
+            <Camera color={colors.surfacePure} size={20} strokeWidth={2.6} />
             <Text style={styles.photoButtonText}>拍照识别</Text>
           </Pressable>
           <Text style={styles.privacyHint}>照片仅用于识别，可选择不保存</Text>
         </View>
         <View style={styles.photoArt}>
-          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.photoPreview} /> : <View style={styles.cameraArt} />}
+          {photoLocalUri ? <Image source={{ uri: photoLocalUri }} style={styles.photoPreview} /> : <Camera color={colors.primary} size={42} strokeWidth={2.2} />}
         </View>
       </View>
 
       <Pressable onPress={() => setPrivacyAccepted((value) => !value)} style={styles.retentionRow}>
-        <View style={styles.shield} />
+        <View style={styles.retentionIcon}>
+          <ShieldCheck color={colors.primary} size={24} strokeWidth={2.4} />
+        </View>
         <Text style={styles.retentionText}>识别后不保存照片</Text>
         <View style={[styles.switchTrack, privacyAccepted && styles.switchTrackActive]}>
           <View style={[styles.switchThumb, privacyAccepted && styles.switchThumbActive]} />
@@ -209,14 +216,17 @@ export default function RecordScreen() {
 
         <View style={styles.formBlock}>
           <View style={styles.fieldHeader}>
-            <Text style={styles.label}>便便类型</Text>
-            <Text style={styles.hint}>Bristol 分型</Text>
+            <Text style={styles.label}>Bristol 类型</Text>
+            <Text style={styles.hint}>选择最接近的一种</Text>
           </View>
           <View style={styles.bristolRow}>
             {BRISTOL_TYPES.map((item) => (
               <Pressable
                 key={item.value}
-                onPress={() => setBristolType(item.value)}
+                onPress={() => {
+                  setBristolType(item.value);
+                  setTendency(item.tendency);
+                }}
                 style={[styles.bristolOption, bristolType === item.value && styles.bristolActive]}
               >
                 <Text style={styles.stoolShape}>{item.value <= 2 ? "•••" : item.value <= 5 ? "━━" : "⋯"}</Text>
@@ -240,24 +250,27 @@ export default function RecordScreen() {
         <View style={styles.formBlock}>
           <Text style={styles.label}>状态倾向</Text>
           <View style={styles.optionGrid}>
-            {tendencyOptions.map((item) => {
-              const active = item === (bristolType <= 2 ? "稍干" : bristolType >= 6 ? "偏稀" : "正常");
-              return (
-                <View key={item} style={[styles.choice, active && styles.choiceActive]}>
-                  <Text style={[styles.choiceText, active && styles.choiceTextActive]}>{item}</Text>
-                </View>
-              );
-            })}
+            {tendencyOptions.map((item) => (
+              <Pressable key={item} onPress={() => setTendency(item)} style={[styles.choice, tendency === item && styles.choiceActive]}>
+                <Text style={[styles.choiceText, tendency === item && styles.choiceTextActive]}>{item}</Text>
+              </Pressable>
+            ))}
           </View>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>◷ 时间</Text>
+          <View style={styles.inlineLabel}>
+            <Clock3 color={colors.primary} size={20} strokeWidth={2.5} />
+            <Text style={styles.infoLabel}>时间</Text>
+          </View>
           <Text style={styles.infoValue}>{new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })} ›</Text>
         </View>
 
         <View style={styles.formBlock}>
-          <Text style={styles.infoLabel}>▱ 备注</Text>
+          <View style={styles.inlineLabel}>
+            <NotebookPen color={colors.primary} size={20} strokeWidth={2.5} />
+            <Text style={styles.infoLabel}>备注</Text>
+          </View>
           <TextInput
             multiline
             maxLength={120}
@@ -279,13 +292,14 @@ export default function RecordScreen() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.hint}>选择可能相关的生活习惯，帮助你更好了解自己</Text>
+          <Text style={styles.hint}>选择可能相关的生活习惯，后续趋势会更容易看懂。</Text>
         </View>
       </View>
 
       {photoError ? <Text style={styles.error}>{photoError}</Text> : null}
 
       <Pressable onPress={() => void save()} style={styles.saveButton}>
+        <Check color={colors.surfacePure} size={23} strokeWidth={3} />
         <Text style={styles.saveText}>{isSaving ? "保存中" : "保存记录"}</Text>
       </Pressable>
     </Screen>
@@ -296,24 +310,32 @@ const styles = StyleSheet.create({
   header: {
     alignItems: "center",
     flexDirection: "row",
-    justifyContent: "center",
+    justifyContent: "flex-start",
+    minHeight: 72,
   },
   backButton: {
-    left: 0,
-    position: "absolute",
+    alignItems: "center",
+    backgroundColor: colors.surfacePure,
+    borderRadius: 22,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
   },
   backText: {
     color: colors.text,
-    fontSize: 42,
+    fontSize: 38,
     fontWeight: "500",
+    lineHeight: 42,
   },
   headerCopy: {
-    alignItems: "center",
+    flex: 1,
+    marginLeft: spacing.md,
   },
   title: {
-    color: colors.text,
-    fontSize: 28,
+    color: colors.primary,
+    fontSize: 33,
     fontWeight: "900",
+    letterSpacing: 0,
   },
   subtitle: {
     color: colors.muted,
@@ -322,13 +344,16 @@ const styles = StyleSheet.create({
   },
   photoCard: {
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
-    gap: spacing.lg,
+    gap: spacing.md,
+    overflow: "hidden",
     padding: spacing.lg,
     shadowColor: colors.shadow,
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
   },
   photoText: {
     flex: 1,
@@ -363,7 +388,10 @@ const styles = StyleSheet.create({
   photoButton: {
     alignItems: "center",
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: radii.pill,
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
     paddingVertical: spacing.md,
   },
   photoButtonText: {
@@ -378,17 +406,10 @@ const styles = StyleSheet.create({
   photoArt: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
-    borderRadius: 16,
-    height: 132,
+    borderRadius: 22,
+    height: 112,
     justifyContent: "center",
-    width: 132,
-  },
-  cameraArt: {
-    borderColor: colors.primary,
-    borderRadius: 14,
-    borderWidth: 2,
-    height: 52,
-    width: 64,
+    width: 108,
   },
   photoPreview: {
     borderRadius: 16,
@@ -398,22 +419,25 @@ const styles = StyleSheet.create({
   retentionRow: {
     alignItems: "center",
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     gap: spacing.md,
-    padding: spacing.lg,
+    padding: spacing.md,
   },
-  shield: {
-    borderColor: colors.primary,
-    borderRadius: 10,
-    borderWidth: 2,
-    height: 24,
-    width: 20,
+  retentionIcon: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 20,
+    height: 40,
+    justifyContent: "center",
+    width: 40,
   },
   retentionText: {
     color: colors.text,
     flex: 1,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "800",
   },
   switchTrack: {
@@ -437,12 +461,14 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.lg,
     padding: spacing.lg,
     shadowColor: colors.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
   },
   analyzeButton: {
     backgroundColor: colors.primaryMuted,
@@ -482,6 +508,7 @@ const styles = StyleSheet.create({
   },
   bristolRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   bristolOption: {
@@ -490,9 +517,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 12,
     borderWidth: 1,
-    flex: 1,
+    flexBasis: "30%",
+    flexGrow: 1,
     gap: spacing.xs,
-    minHeight: 86,
+    minHeight: 74,
     paddingVertical: spacing.sm,
   },
   bristolActive: {
@@ -512,7 +540,7 @@ const styles = StyleSheet.create({
   optionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   choice: {
     alignItems: "center",
@@ -520,8 +548,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 12,
     borderWidth: 1,
+    flexBasis: "47%",
     flexGrow: 1,
-    minWidth: 132,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
@@ -544,6 +572,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingTop: spacing.md,
+  },
+  inlineLabel: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   infoLabel: {
     color: colors.text,
@@ -580,7 +613,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
   habitActive: {
@@ -602,7 +635,10 @@ const styles = StyleSheet.create({
   saveButton: {
     alignItems: "center",
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: radii.pill,
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
     paddingVertical: spacing.lg,
     shadowColor: colors.primary,
     shadowOpacity: 0.25,
