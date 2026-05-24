@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = process.cwd();
@@ -19,6 +19,11 @@ const appConfig = JSON.parse(read("apps/mobile/app.json"));
 const expo = appConfig.expo ?? {};
 const infoPlist = expo.ios?.infoPlist ?? {};
 const androidPermissions = expo.android?.permissions ?? [];
+const requireFile = (path) => {
+  if (!existsSync(resolve(root, path))) {
+    failures.push(`missing required file: ${path}`);
+  }
+};
 
 if (expo.name !== "拉了吗") {
   failures.push("apps/mobile/app.json expo.name must be 拉了吗");
@@ -26,6 +31,39 @@ if (expo.name !== "拉了吗") {
 
 if (expo.userInterfaceStyle !== "light") {
   failures.push("apps/mobile/app.json must stay in light mode for the current design system");
+}
+
+if (!expo.version || !/^\d+\.\d+\.\d+$/.test(expo.version)) {
+  failures.push("apps/mobile/app.json expo.version must be a semver-like version");
+}
+
+if (!expo.icon) {
+  failures.push("apps/mobile/app.json missing expo.icon");
+}
+
+if (!expo.splash?.image || expo.splash.backgroundColor !== "#F7F3EC") {
+  failures.push("apps/mobile/app.json splash image and warm background must be configured");
+}
+
+if (!expo.ios?.buildNumber) {
+  failures.push("apps/mobile/app.json ios.buildNumber is required for release builds");
+}
+
+if (!expo.android?.versionCode) {
+  failures.push("apps/mobile/app.json android.versionCode is required for release builds");
+}
+
+if (!expo.android?.adaptiveIcon?.foregroundImage) {
+  failures.push("apps/mobile/app.json android.adaptiveIcon.foregroundImage is required");
+}
+
+for (const file of [
+  "apps/mobile/assets/icon.png",
+  "apps/mobile/assets/adaptive-icon.png",
+  "apps/mobile/assets/splash.png",
+  "apps/mobile/assets/favicon.png",
+]) {
+  requireFile(file);
 }
 
 for (const key of ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription"]) {
