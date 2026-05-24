@@ -16,7 +16,9 @@ const requireIncludes = (path, snippets) => {
 };
 
 const appConfig = JSON.parse(read("apps/mobile/app.json"));
+const easConfig = JSON.parse(read("eas.json"));
 const expo = appConfig.expo ?? {};
+const easBuild = easConfig.build ?? {};
 const infoPlist = expo.ios?.infoPlist ?? {};
 const androidPermissions = expo.android?.permissions ?? [];
 const requireFile = (path) => {
@@ -62,8 +64,24 @@ for (const file of [
   "apps/mobile/assets/adaptive-icon.png",
   "apps/mobile/assets/splash.png",
   "apps/mobile/assets/favicon.png",
+  "apps/mobile/.env.example",
+  "docs/mobile-release.md",
+  "eas.json",
 ]) {
   requireFile(file);
+}
+
+for (const profile of ["preview", "production"]) {
+  if (!easBuild[profile]) {
+    failures.push(`eas.json missing build.${profile}`);
+  }
+}
+
+for (const profile of ["development", "preview", "production"]) {
+  const value = easBuild[profile]?.env?.EXPO_PUBLIC_API_BASE_URL;
+  if (value !== "https://lalema.onrender.com") {
+    failures.push(`eas.json build.${profile}.env.EXPO_PUBLIC_API_BASE_URL must point to production Render API`);
+  }
 }
 
 for (const key of ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription"]) {
@@ -122,6 +140,19 @@ requireIncludes("apps/mobile/app/privacy.tsx", ["本地保存", "照片处理", 
 requireIncludes("apps/mobile/app/ai-info.tsx", ["识别内容", "结果需要确认", "失败也能继续", "不做诊断"]);
 requireIncludes("apps/mobile/app/reminder-info.tsx", ["提醒原则", "可能提醒的情况", "记录少时不提醒", "当前版本说明"]);
 requireIncludes("apps/mobile/app/about.tsx", ["产品定位", "适合怎么用", "当前版本", "重要说明"]);
+
+requireIncludes("apps/mobile/.env.example", [
+  "EXPO_PUBLIC_API_BASE_URL=https://lalema.onrender.com",
+  "http://127.0.0.1:3000",
+  "http://10.0.2.2:3000",
+]);
+
+requireIncludes("docs/mobile-release.md", [
+  "npm run launch:check",
+  "npx eas build --profile preview",
+  "npx eas build --profile production",
+  "轻量观察身体信号，不做诊断",
+]);
 
 const checkLocalRoutes = async () => {
   const controller = new AbortController();
