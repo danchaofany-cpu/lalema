@@ -1,5 +1,5 @@
 import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
-import { Bell, BookOpen, Bot, ChevronRight, Download, LockKeyhole, Settings, Sparkles, Trash2, UserRound } from "lucide-react-native";
+import { Bell, BookOpen, Bot, ChevronRight, Download, LockKeyhole, MessageCircle, Settings, Sparkles, Trash2, UserRound } from "lucide-react-native";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
@@ -161,14 +161,27 @@ export default function ProfileScreen() {
 
       <Pressable onPress={() => router.push("/about")}>
         <Card style={styles.aboutCard}>
-        <View style={styles.rowIcon}>
-          <UserRound color={colors.primary} size={30} strokeWidth={2.5} />
-        </View>
-        <View style={styles.rowCopy}>
-          <Text style={styles.rowTitle}>关于拉了吗</Text>
-          <Text style={styles.rowBody}>轻量观察，不做诊断</Text>
-        </View>
-        <ChevronRight color={colors.navInactive} size={25} strokeWidth={2.4} />
+          <View style={styles.rowIcon}>
+            <UserRound color={colors.primary} size={30} strokeWidth={2.5} />
+          </View>
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitle}>关于拉了吗</Text>
+            <Text style={styles.rowBody}>轻量观察，不做诊断</Text>
+          </View>
+          <ChevronRight color={colors.navInactive} size={25} strokeWidth={2.4} />
+        </Card>
+      </Pressable>
+
+      <Pressable onPress={() => router.push("/support")}>
+        <Card style={styles.aboutCard}>
+          <View style={styles.rowIcon}>
+            <MessageCircle color={colors.primary} size={30} strokeWidth={2.5} />
+          </View>
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitle}>反馈与支持</Text>
+            <Text style={styles.rowBody}>遇到问题时可以带上设备和版本信息反馈</Text>
+          </View>
+          <ChevronRight color={colors.navInactive} size={25} strokeWidth={2.4} />
         </Card>
       </Pressable>
 

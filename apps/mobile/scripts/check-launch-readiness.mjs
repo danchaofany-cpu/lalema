@@ -106,6 +106,7 @@ requireIncludes("apps/mobile/app/_layout.tsx", [
   'name="ai-info" options={{ href: null }}',
   'name="about" options={{ href: null }}',
   'name="reminder-info" options={{ href: null }}',
+  'name="support" options={{ href: null }}',
 ]);
 
 requireIncludes("apps/mobile/app/record.tsx", [
@@ -141,6 +142,7 @@ requireIncludes("apps/mobile/app/privacy.tsx", ["本地保存", "照片处理", 
 requireIncludes("apps/mobile/app/ai-info.tsx", ["识别内容", "结果需要确认", "失败也能继续", "不做诊断"]);
 requireIncludes("apps/mobile/app/reminder-info.tsx", ["提醒原则", "可能提醒的情况", "记录少时不提醒", "当前版本说明"]);
 requireIncludes("apps/mobile/app/about.tsx", ["产品定位", "适合怎么用", "当前版本", "重要说明"]);
+requireIncludes("apps/mobile/app/support.tsx", ["反馈时带上这些信息", "不要发送敏感照片", "数据问题先导出备份", "当前联系方式"]);
 
 requireIncludes("apps/mobile/.env.example", [
   "EXPO_PUBLIC_API_BASE_URL=https://lalema.onrender.com",
@@ -160,14 +162,30 @@ requireIncludes("docs/store-listing.md", [
   "顺手记一下身体信号",
   "不做疾病诊断",
   "记录默认保存在本地",
+  "docs/privacy-policy.md",
+  "docs/support.md",
   "相机权限",
   "相册权限",
+]);
+
+requireIncludes("docs/privacy-policy.md", [
+  "记录时间",
+  "照片如何处理",
+  "当前版本默认将记录保存在当前设备本地",
+  "不做诊断",
+]);
+
+requireIncludes("docs/support.md", [
+  "拍照识别失败怎么办",
+  "数据会不会自动上传",
+  "清空本地数据后能恢复吗",
+  "不建议发送敏感照片",
 ]);
 
 const checkLocalRoutes = async () => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1500);
-  const routes = ["/", "/record", "/trends", "/profile", "/privacy", "/ai-info", "/about", "/reminder-info", "/history"];
+  const routes = ["/", "/record", "/trends", "/profile", "/privacy", "/ai-info", "/about", "/reminder-info", "/support", "/history"];
 
   try {
     for (const route of routes) {

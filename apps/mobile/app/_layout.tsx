@@ -51,6 +51,7 @@ export default function Layout() {
       <Tabs.Screen name="ai-info" options={{ href: null }} />
       <Tabs.Screen name="about" options={{ href: null }} />
       <Tabs.Screen name="reminder-info" options={{ href: null }} />
+      <Tabs.Screen name="support" options={{ href: null }} />
     </Tabs>
   );
 }
