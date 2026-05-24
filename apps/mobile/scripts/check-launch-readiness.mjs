@@ -66,6 +66,7 @@ for (const file of [
   "apps/mobile/assets/favicon.png",
   "apps/mobile/.env.example",
   "docs/mobile-release.md",
+  "docs/store-listing.md",
   "eas.json",
 ]) {
   requireFile(file);
@@ -151,7 +152,16 @@ requireIncludes("docs/mobile-release.md", [
   "npm run launch:check",
   "npx eas build --profile preview",
   "npx eas build --profile production",
+  "docs/store-listing.md",
   "轻量观察身体信号，不做诊断",
+]);
+
+requireIncludes("docs/store-listing.md", [
+  "顺手记一下身体信号",
+  "不做疾病诊断",
+  "记录默认保存在本地",
+  "相机权限",
+  "相册权限",
 ]);
 
 const checkLocalRoutes = async () => {
