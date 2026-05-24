@@ -44,7 +44,7 @@ export default function KnowledgeScreen() {
   return (
     <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable accessibilityLabel="返回我的" accessibilityRole="button" hitSlop={10} onPress={() => router.replace("/profile")} style={styles.backButton}>
           <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
         </Pressable>
         <View>

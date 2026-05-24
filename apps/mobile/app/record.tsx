@@ -197,7 +197,7 @@ export default function RecordScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable accessibilityLabel="返回今日" accessibilityRole="button" hitSlop={10} onPress={() => router.replace("/")} style={styles.backButton}>
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <View style={styles.headerCopy}>

@@ -77,7 +77,7 @@ export default function RecordDetailScreen() {
   return (
     <Screen>
       <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable accessibilityLabel="返回最近记录" accessibilityRole="button" hitSlop={10} onPress={() => router.replace("/history")} style={styles.backButton}>
           <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
         </Pressable>
         <View style={styles.headerCopy}>

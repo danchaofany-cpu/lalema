@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import { ChevronLeft, type LucideIcon } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Card } from "./ui";
@@ -15,13 +15,14 @@ type InfoPageProps = {
   Icon: LucideIcon;
   items: InfoItem[];
   footer?: string;
+  backHref?: Href;
 };
 
-export function InfoPage({ title, subtitle, Icon, items, footer }: InfoPageProps) {
+export function InfoPage({ title, subtitle, Icon, items, footer, backHref = "/profile" }: InfoPageProps) {
   return (
     <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable accessibilityLabel="返回我的" accessibilityRole="button" hitSlop={10} onPress={() => router.replace(backHref)} style={styles.backButton}>
           <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
         </Pressable>
         <View style={styles.headerCopy}>
