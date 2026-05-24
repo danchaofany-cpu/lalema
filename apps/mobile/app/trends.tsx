@@ -39,10 +39,15 @@ export default function TrendsScreen() {
   const records = useRecordsStore((state) => state.visibleRecords());
   const trends = buildSevenDayTrends(records);
   const total = Math.max(trends.total, 1);
+  const hasRecords = trends.total > 0;
   const hasEnoughData = trends.total >= 5;
   const topType = bristolTypes.reduce((best, type) => (trends.bristolDistribution[type] > trends.bristolDistribution[best] ? type : best), 4);
   const topTimeKey = Object.entries(trends.timeOfDayDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] as keyof typeof timeLabel | undefined;
-  const overviewText = hasEnoughData ? trends.summary : `近 7 天记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`;
+  const overviewText = hasRecords
+    ? hasEnoughData
+      ? trends.summary
+      : `近 7 天记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`
+    : "本周还没有留下记录，去记一次来看看排便规律吧。";
 
   const countForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
 
@@ -50,7 +55,7 @@ export default function TrendsScreen() {
     <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>趋势～</Text>
+          <Text style={styles.title}>趋势</Text>
           <Text style={styles.subtitle}>看看最近的记录规律</Text>
         </View>
         <View style={styles.roundButton}>
@@ -67,22 +72,24 @@ export default function TrendsScreen() {
       <Card style={styles.overviewCard}>
         <View style={styles.overviewTop}>
           <View>
-            <Text style={styles.cardTitle}>本周概览～</Text>
+            <Text style={styles.cardTitle}>本周概览</Text>
             <Text style={styles.overviewText}>{overviewText}</Text>
           </View>
           <View style={styles.mascotFrame}>
             <Image source={trendsMascot} style={styles.mascot} />
           </View>
         </View>
-        <View style={styles.metricRow}>
-          <Metric icon={<CheckSquare color={colors.surfacePure} size={25} strokeWidth={2.8} />} label="记录总数" value={`${trends.total}次`} active />
-          <Metric icon={<TextSearch color={colors.primary} size={25} strokeWidth={2.6} />} label="常见类型" value={`${topType}型`} />
-          <Metric icon={<Moon color={colors.warning} size={25} strokeWidth={2.6} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
-        </View>
+        {hasRecords ? (
+          <View style={styles.metricRow}>
+            <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label="记录总数" value={`${trends.total}次`} active />
+            <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label="常见类型" value={`${topType}型`} />
+            <Metric icon={<Moon color={colors.warning} size={22} strokeWidth={2.4} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
+          </View>
+        ) : null}
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>排便频率～</Text>
+        <Text style={styles.cardTitle}>排便频率</Text>
         <Text style={styles.cardHint}>近7天共记录{trends.total}次</Text>
         <View style={styles.frequencyChart}>
           {recentDays().map((day, index) => {
@@ -114,7 +121,7 @@ export default function TrendsScreen() {
       ) : (
         <>
           <Card style={styles.card}>
-            <Text style={styles.cardTitle}>Bristol 类型分布～</Text>
+            <Text style={styles.cardTitle}>Bristol 类型分布</Text>
             <View style={styles.bristolBlock}>
               <View style={styles.donut}>
                 <View style={styles.donutCenter}>
@@ -140,7 +147,7 @@ export default function TrendsScreen() {
           </Card>
 
           <Card style={styles.card}>
-            <Text style={styles.cardTitle}>时段分布～</Text>
+            <Text style={styles.cardTitle}>时段分布</Text>
             <View style={styles.timeGrid}>
               {timeCards.map(({ key, label, Icon }) => {
                 const value = trends.timeOfDayDistribution[key];
@@ -187,7 +194,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: 120,
     paddingHorizontal: 16,
-    paddingTop: 58,
+    paddingTop: 74,
   },
   header: {
     alignItems: "flex-start",
@@ -247,7 +254,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   overviewTop: {
-    minHeight: 84,
+    minHeight: 90,
   },
   mascotFrame: {
     height: 86,
@@ -271,10 +278,11 @@ const styles = StyleSheet.create({
   },
   overviewText: {
     color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 13,
+    fontWeight: "400",
+    lineHeight: 20,
     marginTop: spacing.md,
-    maxWidth: 196,
+    maxWidth: 208,
   },
   metricRow: {
     flexDirection: "row",
@@ -296,10 +304,10 @@ const styles = StyleSheet.create({
   metricIcon: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
-    borderRadius: 22,
-    height: 38,
+    borderRadius: 20,
+    height: 36,
     justifyContent: "center",
-    width: 38,
+    width: 36,
   },
   metricIconActive: {
     backgroundColor: colors.primary,

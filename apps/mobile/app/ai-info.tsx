@@ -4,7 +4,7 @@ import { InfoPage } from "../src/components/InfoPage";
 export default function AiInfoScreen() {
   return (
     <InfoPage
-      title="AI 识别～"
+      title="AI 识别"
       subtitle="辅助填写，保存前可修改"
       Icon={Sparkles}
       items={[

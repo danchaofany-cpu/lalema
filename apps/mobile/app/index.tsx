@@ -36,7 +36,7 @@ export default function HomeScreen() {
       <View style={styles.hero}>
         <View style={styles.topRow}>
           <View>
-            <Text style={styles.brand}>拉了吗～</Text>
+            <Text style={styles.brand}>拉了吗？</Text>
             <View style={styles.dateRow}>
               <Text style={styles.sun}>☀</Text>
               <Text style={styles.dateText}>
@@ -48,7 +48,7 @@ export default function HomeScreen() {
             <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
           </View>
         </View>
-        <Text style={styles.heroTitle}>今天过得怎么样?</Text>
+        <Text style={styles.heroTitle}>今天过得怎么样？</Text>
         <Text style={styles.heroSub}>规律记录，轻松掌握身体信号</Text>
         <View style={styles.bgBubble} />
       </View>
@@ -60,7 +60,7 @@ export default function HomeScreen() {
           </View>
           <View style={styles.statusCopy}>
             <Text style={styles.statusTitle}>{hasToday ? "今天已经记录啦" : "今天还没有记录哦"}</Text>
-            <Text style={styles.statusSub}>{hasToday ? "继续保持，最近的状态会更清楚。" : "记录一次，了解你的身体状态"}</Text>
+            <Text style={styles.statusSub}>{hasToday ? "最近的状态会更清楚。" : "顺手记一下身体信号"}</Text>
           </View>
         </View>
 
@@ -69,9 +69,9 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.summaryGrid}>
-          <Info icon={<Clock3 color={colors.primary} size={24} />} label="时间" value={latest ? formatTime(latest.recordedAt) : "--:--"} />
-          <Info icon={<Sprout color={colors.primary} size={24} />} label="类型" value={latest ? `${latest.bristolType}型` : "--"} />
-          <Info icon={<Smile color={colors.primary} size={24} />} label="状态" value={latest?.tendency ?? "--"} />
+          <Info icon={<Clock3 color={colors.primary} size={20} />} value={latest ? formatTime(latest.recordedAt) : "--:--"} />
+          <Info icon={<Sprout color={colors.primary} size={20} />} value={latest ? `${latest.bristolType}型` : "未记录"} />
+          <Info icon={<Smile color={colors.primary} size={20} />} value={latest?.tendency ?? "未记录"} />
         </View>
 
         <Link href="/record" asChild>
@@ -132,12 +132,11 @@ export default function HomeScreen() {
   );
 }
 
-function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Info({ icon, value }: { icon: React.ReactNode; value: string }) {
   return (
     <View style={styles.infoItem}>
       <View style={styles.infoIcon}>{icon}</View>
       <Text style={styles.infoValue}>{value}</Text>
-      <Text style={styles.infoLabel}>{label}</Text>
     </View>
   );
 }
@@ -150,10 +149,10 @@ const styles = StyleSheet.create({
   screen: {
     paddingBottom: 120,
     paddingHorizontal: 16,
-    paddingTop: 56,
+    paddingTop: 72,
   },
   hero: {
-    minHeight: 224,
+    minHeight: 232,
   },
   topRow: {
     alignItems: "flex-start",
@@ -226,7 +225,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     gap: spacing.md,
-    paddingRight: 92,
+    paddingRight: 78,
   },
   statusIcon: {
     alignItems: "center",
@@ -246,16 +245,17 @@ const styles = StyleSheet.create({
   },
   statusSub: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 12,
+    fontWeight: "400",
+    lineHeight: 18,
     marginTop: spacing.xs,
   },
   mascotFrame: {
-    height: 104,
+    height: 76,
     position: "absolute",
-    right: 4,
-    top: 18,
-    width: 104,
+    right: 14,
+    top: 24,
+    width: 76,
   },
   mascot: {
     height: "100%",
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   summaryGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: spacing.xl,
+    marginTop: 26,
     paddingRight: 0,
   },
   infoItem: {
@@ -276,21 +276,16 @@ const styles = StyleSheet.create({
   infoIcon: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
-    borderRadius: 24,
-    height: 43,
+    borderRadius: 22,
+    height: 40,
     justifyContent: "center",
-    width: 43,
+    width: 40,
   },
   infoValue: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: "900",
-    marginTop: spacing.sm,
-  },
-  infoLabel: {
-    color: colors.muted,
     fontSize: 13,
-    marginTop: 2,
+    fontWeight: "800",
+    marginTop: spacing.xs,
   },
   primaryButton: {
     alignItems: "center",

@@ -13,7 +13,7 @@ export default function HistoryScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={styles.title}>最近记录～</Text>
+        <Text style={styles.title}>最近记录</Text>
         <Text style={styles.subtitle}>回看每一次顺手记录</Text>
       </View>
       {records.length === 0 ? (

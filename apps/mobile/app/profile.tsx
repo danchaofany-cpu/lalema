@@ -96,7 +96,7 @@ export default function ProfileScreen() {
     <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>我的～</Text>
+          <Text style={styles.title}>我的</Text>
           <Text style={styles.subtitle}>安心记录，轻松查看</Text>
         </View>
         <View style={styles.roundButton}>
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: 120,
     paddingHorizontal: 16,
-    paddingTop: 58,
+    paddingTop: 74,
   },
   header: {
     alignItems: "flex-start",

@@ -8,8 +8,9 @@ import { colors, radii } from "../src/theme";
 const tabIcon =
   (Icon: typeof Home) =>
   ({ color, focused }: { color: string; focused: boolean }) => (
-    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-      <Icon color={color as ColorValue} size={23} strokeWidth={focused ? 2.8 : 2.3} />
+    <View style={styles.iconWrap}>
+      <View style={[styles.activeLine, focused && styles.activeLineVisible]} />
+      <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.45 : 2.1} />
     </View>
   );
 
@@ -69,15 +70,15 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: colors.surfacePure,
     borderColor: colors.border,
-    borderRadius: 31,
+    borderRadius: 28,
     borderTopColor: colors.border,
     borderWidth: StyleSheet.hairlineWidth,
-    height: 82,
-    left: 16,
-    paddingBottom: 10,
-    paddingTop: 9,
+    height: 70,
+    left: 18,
+    paddingBottom: 7,
+    paddingTop: 5,
     position: "absolute",
-    right: 16,
+    right: 18,
     shadowColor: colors.shadow,
     shadowOffset: { height: 8, width: 0 },
     shadowOpacity: 0.18,
@@ -87,19 +88,25 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   tabLabel: {
-    fontSize: 12,
-    fontWeight: "800",
+    fontSize: 11,
+    fontWeight: "700",
     letterSpacing: 0,
-    marginTop: 2,
+    marginTop: -1,
   },
   iconWrap: {
     alignItems: "center",
-    borderRadius: radii.pill,
-    height: 31,
+    height: 28,
     justifyContent: "center",
-    width: 48,
+    width: 42,
   },
-  iconWrapActive: {
-    backgroundColor: colors.primaryMuted,
+  activeLine: {
+    backgroundColor: "transparent",
+    borderRadius: radii.pill,
+    height: 2,
+    marginBottom: 4,
+    width: 18,
+  },
+  activeLineVisible: {
+    backgroundColor: colors.primary,
   },
 });

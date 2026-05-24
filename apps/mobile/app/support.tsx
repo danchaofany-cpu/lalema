@@ -4,7 +4,7 @@ import { InfoPage } from "../src/components/InfoPage";
 export default function SupportScreen() {
   return (
     <InfoPage
-      title="反馈与支持～"
+      title="反馈与支持"
       subtitle="遇到问题时可以这样反馈"
       Icon={MessageCircle}
       items={[

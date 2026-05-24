@@ -4,7 +4,7 @@ import { InfoPage } from "../src/components/InfoPage";
 export default function PrivacyScreen() {
   return (
     <InfoPage
-      title="隐私说明～"
+      title="隐私说明"
       subtitle="你的记录默认只在本机"
       Icon={LockKeyhole}
       items={[

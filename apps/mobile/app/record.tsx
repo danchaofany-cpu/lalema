@@ -201,7 +201,7 @@ export default function RecordScreen() {
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>记一下～</Text>
+          <Text style={styles.title}>记一下</Text>
           <Text style={styles.subtitle}>顺手记录身体信号</Text>
         </View>
       </View>

@@ -4,7 +4,7 @@ import { InfoPage } from "../src/components/InfoPage";
 export default function AboutScreen() {
   return (
     <InfoPage
-      title="关于拉了吗～"
+      title="关于拉了吗"
       subtitle="轻量记录身体信号"
       Icon={UserRound}
       items={[

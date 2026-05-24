@@ -4,7 +4,7 @@ import { InfoPage } from "../src/components/InfoPage";
 export default function ReminderInfoScreen() {
   return (
     <InfoPage
-      title="变化提醒～"
+      title="变化提醒"
       subtitle="温和提示，不制造焦虑"
       Icon={Bell}
       items={[

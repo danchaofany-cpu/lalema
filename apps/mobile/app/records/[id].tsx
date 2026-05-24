@@ -81,7 +81,7 @@ export default function RecordDetailScreen() {
           <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>编辑记录～</Text>
+          <Text style={styles.title}>编辑记录</Text>
           <Text style={styles.subtitle}>按真实感受调整后保存</Text>
         </View>
       </View>
