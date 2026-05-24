@@ -17,7 +17,7 @@ const requireIncludes = (path, snippets) => {
 
 const appConfig = JSON.parse(read("apps/mobile/app.json"));
 const packageConfig = JSON.parse(read("package.json"));
-const easConfig = JSON.parse(read("eas.json"));
+const easConfig = JSON.parse(read("apps/mobile/eas.json"));
 const expo = appConfig.expo ?? {};
 const scripts = packageConfig.scripts ?? {};
 const easBuild = easConfig.build ?? {};
@@ -67,10 +67,10 @@ for (const file of [
   "apps/mobile/assets/splash.png",
   "apps/mobile/assets/favicon.png",
   "apps/mobile/.env.example",
+  "apps/mobile/eas.json",
   "docs/mobile-release.md",
   "docs/store-listing.md",
   "docs/internal-test-plan.md",
-  "eas.json",
 ]) {
   requireFile(file);
 }
@@ -85,8 +85,22 @@ for (const script of [
   "mobile:submit:ios",
 ]) {
   const value = scripts[script] ?? "";
-  if (!value.includes("npm_config_cache=.npm-cache") || !value.includes("npx eas-cli")) {
+  const expectedCache = script === "eas:whoami" ? "npm_config_cache=.npm-cache" : "npm_config_cache=../../.npm-cache";
+  if (!value.includes(expectedCache) || !value.includes("npx eas-cli")) {
     failures.push(`package.json scripts.${script} must run through eas-cli with local npm cache`);
+  }
+}
+
+for (const script of [
+  "mobile:build:android:preview",
+  "mobile:build:ios:preview",
+  "mobile:build:android:production",
+  "mobile:build:ios:production",
+  "mobile:submit:android",
+  "mobile:submit:ios",
+]) {
+  if (!scripts[script]?.startsWith("cd apps/mobile &&")) {
+    failures.push(`package.json scripts.${script} must run from apps/mobile`);
   }
 }
 

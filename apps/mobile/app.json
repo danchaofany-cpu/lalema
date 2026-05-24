@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "拉了吗",
+    "owner": "danchaofan",
     "slug": "lalema",
     "scheme": "lalema",
     "version": "0.1.0",
@@ -37,6 +38,11 @@
     "plugins": ["expo-router"],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c83f5815-a1da-49e1-9b17-1912f337ec4c"
+      }
     }
   }
 }

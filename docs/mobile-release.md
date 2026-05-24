@@ -31,7 +31,7 @@ cp apps/mobile/.env.example apps/mobile/.env
 
 ## EAS 构建
 
-当前仓库已经提供 `eas.json`，生产默认使用：
+当前移动端已经提供 `apps/mobile/eas.json`，生产默认使用：
 
 ```bash
 EXPO_PUBLIC_API_BASE_URL=https://lalema.onrender.com
