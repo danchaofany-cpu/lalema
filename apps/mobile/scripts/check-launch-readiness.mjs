@@ -62,6 +62,7 @@ if (!expo.android?.adaptiveIcon?.foregroundImage) {
 }
 
 for (const file of [
+  "CHANGELOG.md",
   "apps/mobile/assets/icon.png",
   "apps/mobile/assets/adaptive-icon.png",
   "apps/mobile/assets/splash.png",
@@ -69,6 +70,7 @@ for (const file of [
   "apps/mobile/.env.example",
   "apps/mobile/eas.json",
   "docs/mobile-release.md",
+  "docs/version-roadmap.md",
   "docs/store-listing.md",
   "docs/internal-test-plan.md",
 ]) {
@@ -191,7 +193,22 @@ requireIncludes("docs/mobile-release.md", [
   "npm_config_cache=.npm-cache npx eas-cli login",
   "docs/store-listing.md",
   "docs/internal-test-plan.md",
+  "CHANGELOG.md",
   "轻量观察身体信号，不做诊断",
+]);
+
+requireIncludes("docs/version-roadmap.md", [
+  "0.1.x",
+  "0.2.0",
+  "0.3.0",
+  "1.0.0",
+  "CHANGELOG.md",
+]);
+
+requireIncludes("CHANGELOG.md", [
+  "0.1.0",
+  "Android preview",
+  "测试重点",
 ]);
 
 requireIncludes("docs/internal-test-plan.md", [

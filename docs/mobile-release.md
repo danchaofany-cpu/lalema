@@ -69,6 +69,11 @@ npm_config_cache=.npm-cache npx eas-cli login
 
 `eas.json` 的 production 配置已开启 `autoIncrement`，正式构建时 EAS 可以递增构建号，但每次重要发版仍建议人工确认版本号。
 
+每次准备新版本时同时更新：
+
+- `CHANGELOG.md`：记录本版变化、测试重点和发布状态
+- `docs/version-roadmap.md`：确认本轮属于 `0.1.x` 修复、`0.2.0` 体验增强、`0.3.0` AI 增强还是 `1.0.0` 上线候选
+
 ## 商店资料要点
 
 产品描述保持轻量，不写成医疗诊断工具：
