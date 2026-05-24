@@ -16,8 +16,10 @@ const requireIncludes = (path, snippets) => {
 };
 
 const appConfig = JSON.parse(read("apps/mobile/app.json"));
+const packageConfig = JSON.parse(read("package.json"));
 const easConfig = JSON.parse(read("eas.json"));
 const expo = appConfig.expo ?? {};
+const scripts = packageConfig.scripts ?? {};
 const easBuild = easConfig.build ?? {};
 const infoPlist = expo.ios?.infoPlist ?? {};
 const androidPermissions = expo.android?.permissions ?? [];
@@ -67,9 +69,25 @@ for (const file of [
   "apps/mobile/.env.example",
   "docs/mobile-release.md",
   "docs/store-listing.md",
+  "docs/internal-test-plan.md",
   "eas.json",
 ]) {
   requireFile(file);
+}
+
+for (const script of [
+  "eas:whoami",
+  "mobile:build:android:preview",
+  "mobile:build:ios:preview",
+  "mobile:build:android:production",
+  "mobile:build:ios:production",
+  "mobile:submit:android",
+  "mobile:submit:ios",
+]) {
+  const value = scripts[script] ?? "";
+  if (!value.includes("npm_config_cache=.npm-cache") || !value.includes("npx eas-cli")) {
+    failures.push(`package.json scripts.${script} must run through eas-cli with local npm cache`);
+  }
 }
 
 for (const profile of ["preview", "production"]) {
@@ -152,10 +170,22 @@ requireIncludes("apps/mobile/.env.example", [
 
 requireIncludes("docs/mobile-release.md", [
   "npm run launch:check",
-  "npx eas build --profile preview",
-  "npx eas build --profile production",
+  "npm run mobile:build:ios:preview",
+  "npm run mobile:build:android:preview",
+  "npm run mobile:build:ios:production",
+  "npm run mobile:build:android:production",
+  "npm_config_cache=.npm-cache npx eas-cli login",
   "docs/store-listing.md",
+  "docs/internal-test-plan.md",
   "轻量观察身体信号，不做诊断",
+]);
+
+requireIncludes("docs/internal-test-plan.md", [
+  "npm run eas:whoami",
+  "npm run mobile:build:android:preview",
+  "npm run mobile:build:ios:preview",
+  "拍照和相册权限失败时有兜底",
+  "导出 JSON/CSV 可用",
 ]);
 
 requireIncludes("docs/store-listing.md", [

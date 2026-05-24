@@ -21,6 +21,8 @@ npm run launch:check
 - 隐私、AI、提醒、关于说明页内容
 - 反馈与支持页内容
 - 隐私政策、支持说明和商店文案草稿
+- EAS 内测和正式包脚本
+- 第一轮内测计划
 - 本地 Expo 关键路由可访问性
 
 ## 真机手动检查
@@ -46,3 +48,4 @@ npm run launch:check
 - 数据导出不包含照片原图，只包含记录文本和照片引用信息。
 - 产品文案保持“轻量观察，不做诊断”的边界。
 - 上架前把 `docs/privacy-policy.md` 发布为公开网页，并补充支持邮箱或支持网页。
+- 第一轮 preview 包按 `docs/internal-test-plan.md` 完成真机验收后，再进入 production 包。

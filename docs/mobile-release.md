@@ -40,22 +40,24 @@ EXPO_PUBLIC_API_BASE_URL=https://lalema.onrender.com
 内部测试包：
 
 ```bash
-npx eas build --profile preview --platform ios
-npx eas build --profile preview --platform android
+npm run mobile:build:ios:preview
+npm run mobile:build:android:preview
 ```
 
 正式商店包：
 
 ```bash
-npx eas build --profile production --platform ios
-npx eas build --profile production --platform android
+npm run mobile:build:ios:production
+npm run mobile:build:android:production
 ```
 
 如果还没有登录 EAS，需要先运行：
 
 ```bash
-npx eas login
+npm_config_cache=.npm-cache npx eas-cli login
 ```
+
+当前项目的 EAS 相关脚本会使用仓库内 `.npm-cache`，避免本机用户目录 npm 缓存权限问题影响打包。
 
 ## 版本号
 
@@ -84,3 +86,5 @@ npx eas login
 - 我的页：本地保存、导出和隐私说明
 
 商店文案草稿见 `docs/store-listing.md`。
+
+第一轮真机内测计划见 `docs/internal-test-plan.md`。
