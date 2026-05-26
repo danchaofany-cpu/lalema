@@ -1,7 +1,7 @@
-import { buildSevenDayTrends, type BristolType } from "@lalema/shared";
+import { buildTrendWindow, type BristolType, type TrendWindowDays } from "@lalema/shared";
 import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
-import { useMemo } from "react";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
@@ -9,6 +9,7 @@ import { colors, radii, spacing } from "../src/theme";
 const trendsMascot = require("../assets/mascot/trends.png");
 
 const bristolTypes: BristolType[] = [1, 2, 3, 4, 5, 6, 7];
+const rangeOptions: TrendWindowDays[] = [7, 14, 30];
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 const timeLabel = {
@@ -25,11 +26,11 @@ const timeCards = [
   { key: "morning", label: "清晨", Icon: Sunrise },
 ] as const;
 
-const recentDays = () => {
+const recentDays = (days: TrendWindowDays) => {
   const today = new Date();
-  return Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: days }, (_, index) => {
     const date = new Date(today);
-    date.setDate(today.getDate() - (6 - index));
+    date.setDate(today.getDate() - (days - 1 - index));
     return date;
   });
 };
@@ -39,135 +40,166 @@ const formatDay = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 export default function TrendsScreen() {
   const allRecords = useRecordsStore((state) => state.records);
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
-  const trends = buildSevenDayTrends(records);
+  const [selectedRange, setSelectedRange] = useState<TrendWindowDays>(7);
+  const [calendarVisible, setCalendarVisible] = useState(false);
+  const trends = useMemo(() => buildTrendWindow(records, selectedRange), [records, selectedRange]);
+  const trendDays = useMemo(() => recentDays(selectedRange), [selectedRange]);
   const total = Math.max(trends.total, 1);
   const hasRecords = trends.total > 0;
   const hasEnoughData = trends.total >= 5;
   const topType = bristolTypes.reduce((best, type) => (trends.bristolDistribution[type] > trends.bristolDistribution[best] ? type : best), 4);
   const topTimeKey = Object.entries(trends.timeOfDayDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] as keyof typeof timeLabel | undefined;
+  const rangeLabel = `近${selectedRange}天`;
   const overviewText = hasRecords
     ? hasEnoughData
       ? trends.summary
-      : `近 7 天记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`
-    : "本周还没有留下记录，去记一次来看看排便规律吧。";
+      : `${rangeLabel}记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`
+    : `${rangeLabel}还没有留下记录，去记一次来看看排便规律吧。`;
 
   const countForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>趋势</Text>
-          <Text style={styles.subtitle}>看看最近的记录规律</Text>
-        </View>
-        <View style={styles.roundButton}>
-          <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
-        </View>
-      </View>
-
-      <View style={styles.segment}>
-        <Text style={styles.segmentActive}>近7天</Text>
-        <Text style={styles.segmentText}>近14天</Text>
-        <Text style={styles.segmentText}>近30天</Text>
-      </View>
-
-      <Card style={styles.overviewCard}>
-        <View style={styles.overviewTop}>
+    <>
+      <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
           <View>
-            <Text style={styles.cardTitle}>本周概览</Text>
-            <Text style={styles.overviewText}>{overviewText}</Text>
+            <Text style={styles.title}>趋势</Text>
+            <Text style={styles.subtitle}>看看最近的记录规律</Text>
           </View>
-          <View style={styles.mascotFrame}>
-            <Image source={trendsMascot} style={styles.mascot} />
-          </View>
+          <Pressable accessibilityLabel="选择统计范围" hitSlop={8} onPress={() => setCalendarVisible(true)} style={styles.roundButton}>
+            <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
+          </Pressable>
         </View>
-        {hasRecords ? (
-          <View style={styles.metricRow}>
-            <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label="记录总数" value={`${trends.total}次`} active />
-            <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label="常见类型" value={`${topType}型`} />
-            <Metric icon={<Moon color={colors.warning} size={22} strokeWidth={2.4} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
-          </View>
-        ) : null}
-      </Card>
 
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>排便频率</Text>
-        <Text style={styles.cardHint}>近7天共记录{trends.total}次</Text>
-        <View style={styles.frequencyChart}>
-          {recentDays().map((day, index) => {
-            const count = countForDay(day);
-            const active = count > 0;
-            const isToday = index === 6;
+        <View style={styles.segment}>
+          {rangeOptions.map((range) => {
+            const active = range === selectedRange;
             return (
-              <View key={day.toISOString()} style={styles.freqItem}>
-                <Text style={[styles.freqCount, active && styles.activeText]}>{count}</Text>
-                <View style={[styles.freqBar, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
-                <Text style={[styles.freqDate, isToday && styles.activeText]}>{formatDay(day)}</Text>
-                <Text style={[styles.freqWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                key={range}
+                onPress={() => setSelectedRange(range)}
+                style={[styles.segmentButton, active && styles.segmentButtonActive]}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>近{range}天</Text>
+              </Pressable>
             );
           })}
         </View>
-      </Card>
 
-      {!hasEnoughData ? (
-        <Card style={styles.lowDataCard}>
-          <View style={styles.lowDataIcon}>
-            <NotebookPen color={colors.primary} size={28} strokeWidth={2.5} />
+        <Card style={styles.overviewCard}>
+          <View style={styles.overviewTop}>
+            <View>
+              <Text style={styles.cardTitle}>{selectedRange === 7 ? "本周概览" : `${rangeLabel}概览`}</Text>
+              <Text style={styles.overviewText}>{overviewText}</Text>
+            </View>
+            <View style={styles.mascotFrame}>
+              <Image source={trendsMascot} style={styles.mascot} />
+            </View>
           </View>
-          <View style={styles.lowDataCopy}>
-            <Text style={styles.lowDataTitle}>记录还不多</Text>
-            <Text style={styles.lowDataBody}>再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。</Text>
+          {hasRecords ? (
+            <View style={styles.metricRow}>
+              <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label="记录总数" value={`${trends.total}次`} active />
+              <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label="常见类型" value={`${topType}型`} />
+              <Metric icon={<Moon color={colors.warning} size={22} strokeWidth={2.4} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
+            </View>
+          ) : null}
+        </Card>
+
+        <Card style={styles.card}>
+          <Text style={styles.cardTitle}>排便频率</Text>
+          <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
+          <View style={styles.frequencyClip}>
+            <ScrollView
+              contentContainerStyle={[styles.frequencyChart, selectedRange > 7 && styles.frequencyChartScrollable]}
+              horizontal={selectedRange > 7}
+              showsHorizontalScrollIndicator={false}
+            >
+              {trendDays.map((day, index) => {
+                const count = countForDay(day);
+                const active = count > 0;
+                const isToday = index === trendDays.length - 1;
+                return (
+                  <View key={day.toISOString()} style={[styles.freqItem, selectedRange === 7 ? styles.freqItemFit : styles.freqItemScroll]}>
+                    <Text style={[styles.freqCount, active && styles.activeText]}>{count}</Text>
+                    <View style={[styles.freqBar, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
+                    <Text style={[styles.freqDate, isToday && styles.activeText]}>{formatDay(day)}</Text>
+                    <Text style={[styles.freqWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
           </View>
         </Card>
-      ) : (
-        <>
-          <Card style={styles.card}>
-            <Text style={styles.cardTitle}>Bristol 类型分布</Text>
-            <View style={styles.bristolBlock}>
-              <View style={styles.donut}>
-                <View style={styles.donutCenter}>
-                  <Text style={styles.donutType}>{topType}型</Text>
-                  <Text style={styles.donutPercent}>{Math.round((trends.bristolDistribution[topType] / total) * 100)}%</Text>
+
+        {!hasEnoughData ? (
+          <Card style={styles.lowDataCard}>
+            <View style={styles.lowDataIcon}>
+              <NotebookPen color={colors.primary} size={28} strokeWidth={2.5} />
+            </View>
+            <View style={styles.lowDataCopy}>
+              <Text style={styles.lowDataTitle}>记录还不多</Text>
+              <Text style={styles.lowDataBody}>再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。</Text>
+            </View>
+          </Card>
+        ) : (
+          <>
+            <Card style={styles.card}>
+              <Text style={styles.cardTitle}>Bristol 类型分布</Text>
+              <View style={styles.bristolBlock}>
+                <View style={styles.donut}>
+                  <View style={styles.donutCenter}>
+                    <Text style={styles.donutType}>{topType}型</Text>
+                    <Text style={styles.donutPercent}>{Math.round((trends.bristolDistribution[topType] / total) * 100)}%</Text>
+                  </View>
+                </View>
+                <View style={styles.distList}>
+                  {bristolTypes.map((type) => {
+                    const percent = Math.round((trends.bristolDistribution[type] / total) * 100);
+                    return (
+                      <View key={type} style={styles.distRow}>
+                        <Text style={[styles.distLabel, type === topType && styles.activeText]}>{type}型</Text>
+                        <View style={styles.track}>
+                          <View style={[styles.fill, type === topType && styles.fillActive, { width: `${percent}%` }]} />
+                        </View>
+                        <Text style={[styles.percent, type === topType && styles.activeText]}>{percent}%</Text>
+                      </View>
+                    );
+                  })}
                 </View>
               </View>
-              <View style={styles.distList}>
-                {bristolTypes.map((type) => {
-                  const percent = Math.round((trends.bristolDistribution[type] / total) * 100);
+            </Card>
+
+            <Card style={styles.card}>
+              <Text style={styles.cardTitle}>时段分布</Text>
+              <View style={styles.timeGrid}>
+                {timeCards.map(({ key, label, Icon }) => {
+                  const value = trends.timeOfDayDistribution[key];
+                  const percent = Math.round((value / total) * 100);
+                  const active = key === topTimeKey;
                   return (
-                    <View key={type} style={styles.distRow}>
-                      <Text style={[styles.distLabel, type === topType && styles.activeText]}>{type}型</Text>
-                      <View style={styles.track}>
-                        <View style={[styles.fill, type === topType && styles.fillActive, { width: `${percent}%` }]} />
-                      </View>
-                      <Text style={[styles.percent, type === topType && styles.activeText]}>{percent}%</Text>
+                    <View key={key} style={[styles.timeCard, active && styles.timeCardActive]}>
+                      <Icon color={active ? colors.primary : colors.warning} size={27} strokeWidth={2.5} />
+                      <Text style={[styles.timeLabel, active && styles.activeText]}>{label}</Text>
+                      <Text style={[styles.timeValue, active && styles.activeText]}>{percent}%</Text>
                     </View>
                   );
                 })}
               </View>
-            </View>
-          </Card>
-
-          <Card style={styles.card}>
-            <Text style={styles.cardTitle}>时段分布</Text>
-            <View style={styles.timeGrid}>
-              {timeCards.map(({ key, label, Icon }) => {
-                const value = trends.timeOfDayDistribution[key];
-                const percent = Math.round((value / total) * 100);
-                const active = key === topTimeKey;
-                return (
-                  <View key={key} style={[styles.timeCard, active && styles.timeCardActive]}>
-                    <Icon color={active ? colors.primary : colors.warning} size={27} strokeWidth={2.5} />
-                    <Text style={[styles.timeLabel, active && styles.activeText]}>{label}</Text>
-                    <Text style={[styles.timeValue, active && styles.activeText]}>{percent}%</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        </>
-      )}
-    </ScrollView>
+            </Card>
+          </>
+        )}
+      </ScrollView>
+      <TrendRangeSheet
+        onClose={() => setCalendarVisible(false)}
+        onSelect={(range) => {
+          setSelectedRange(range);
+          setCalendarVisible(false);
+        }}
+        selectedRange={selectedRange}
+        visible={calendarVisible}
+      />
+    </>
   );
 }
 
@@ -184,6 +216,29 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
         </Text>
       </View>
     </View>
+  );
+}
+
+function TrendRangeSheet({ onClose, onSelect, selectedRange, visible }: { onClose: () => void; onSelect: (range: TrendWindowDays) => void; selectedRange: TrendWindowDays; visible: boolean }) {
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.calendarBackdrop} />
+      <View style={styles.calendarSheet}>
+        <View style={styles.calendarHandle} />
+        <Text style={styles.calendarTitle}>统计范围</Text>
+        <Text style={styles.calendarDesc}>当前统计截止到今天。选择一个时间范围，趋势页会同步刷新。</Text>
+        <View style={styles.calendarOptions}>
+          {rangeOptions.map((range) => {
+            const active = range === selectedRange;
+            return (
+              <Pressable key={range} onPress={() => onSelect(range)} style={[styles.calendarOption, active && styles.calendarOptionActive]}>
+                <Text style={[styles.calendarOptionText, active && styles.calendarOptionTextActive]}>近{range}天</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -233,23 +288,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     padding: 2,
   },
-  segmentActive: {
+  segmentButton: {
+    alignItems: "center",
+    borderRadius: radii.md,
+    flex: 1,
+    justifyContent: "center",
+    paddingVertical: 10,
+  },
+  segmentButtonActive: {
     backgroundColor: colors.surfacePure,
     borderColor: colors.border,
-    borderRadius: radii.md,
     borderWidth: StyleSheet.hairlineWidth,
-    color: colors.primary,
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "900",
-    paddingVertical: 10,
-    textAlign: "center",
   },
   segmentText: {
     color: colors.muted,
-    flex: 1,
     fontSize: 15,
-    paddingVertical: 11,
+    fontWeight: "700",
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  segmentTextActive: {
+    color: colors.primary,
+    fontWeight: "900",
     textAlign: "center",
   },
   overviewCard: {
@@ -365,15 +425,30 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: spacing.xs,
   },
+  frequencyClip: {
+    marginHorizontal: -4,
+  },
   frequencyChart: {
     alignItems: "flex-end",
     flexDirection: "row",
     height: 136,
     justifyContent: "space-between",
+    minWidth: "100%",
+    paddingHorizontal: 4,
+  },
+  frequencyChartScrollable: {
+    gap: 4,
+    justifyContent: "flex-start",
+    paddingRight: 8,
   },
   freqItem: {
     alignItems: "center",
+  },
+  freqItemFit: {
     flex: 1,
+  },
+  freqItemScroll: {
+    width: 44,
   },
   freqCount: {
     color: colors.text,
@@ -501,5 +576,69 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     marginTop: spacing.xs,
+  },
+  calendarBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(37,40,43,0.18)",
+  },
+  calendarSheet: {
+    backgroundColor: colors.surfacePure,
+    borderRadius: 24,
+    bottom: 104,
+    left: 16,
+    padding: spacing.xl,
+    position: "absolute",
+    right: 16,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+  },
+  calendarHandle: {
+    alignSelf: "center",
+    backgroundColor: colors.border,
+    borderRadius: 2,
+    height: 4,
+    marginBottom: spacing.lg,
+    width: 42,
+  },
+  calendarTitle: {
+    color: colors.text,
+    fontSize: 19,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  calendarDesc: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: spacing.sm,
+    textAlign: "center",
+  },
+  calendarOptions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  calendarOption: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    flex: 1,
+    paddingVertical: 12,
+  },
+  calendarOptionActive: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
+  },
+  calendarOptionText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  calendarOptionTextActive: {
+    color: colors.primary,
+    fontWeight: "900",
   },
 });

@@ -1,8 +1,10 @@
 import type { BowelRecord, BristolType, StoolTendency } from "./records";
 
 export type TimeOfDayKey = "morning" | "afternoon" | "evening" | "night";
+export type TrendWindowDays = 7 | 14 | 30;
 
 export type SevenDayTrends = {
+  days: number;
   total: number;
   bristolDistribution: Record<BristolType, number>;
   tendencyDistribution: Record<StoolTendency, number>;
@@ -41,19 +43,19 @@ const getTimeOfDay = (date: Date): TimeOfDayKey => {
   return "night";
 };
 
-const buildSummary = (total: number, tendencyDistribution: Record<StoolTendency, number>): string => {
+const buildSummary = (days: number, total: number, tendencyDistribution: Record<StoolTendency, number>): string => {
   if (total === 0) {
-    return "近 7 天还没有记录。";
+    return `近 ${days} 天还没有记录。`;
   }
 
   const leading = Object.entries(tendencyDistribution).sort((a, b) => b[1] - a[1])[0];
   const leadingLabel = leading && leading[1] > 0 ? leading[0] : "正常";
-  return `近 7 天记录 ${total} 次，状态倾向以${leadingLabel}为主。`;
+  return `近 ${days} 天记录 ${total} 次，状态倾向以${leadingLabel}为主。`;
 };
 
-export const buildSevenDayTrends = (records: BowelRecord[], referenceDate = new Date()): SevenDayTrends => {
+export const buildTrendWindow = (records: BowelRecord[], days: TrendWindowDays = 7, referenceDate = new Date()): SevenDayTrends => {
   const end = referenceDate.getTime();
-  const start = end - 7 * 24 * 60 * 60 * 1000;
+  const start = end - days * 24 * 60 * 60 * 1000;
   const visibleRecords = records.filter((record) => {
     const recordedAt = new Date(record.recordedAt).getTime();
     return record.deletedAt === null && recordedAt >= start && recordedAt <= end;
@@ -75,10 +77,14 @@ export const buildSevenDayTrends = (records: BowelRecord[], referenceDate = new 
   });
 
   return {
+    days,
     total: visibleRecords.length,
     bristolDistribution,
     tendencyDistribution,
     timeOfDayDistribution,
-    summary: buildSummary(visibleRecords.length, tendencyDistribution),
+    summary: buildSummary(days, visibleRecords.length, tendencyDistribution),
   };
 };
+
+export const buildSevenDayTrends = (records: BowelRecord[], referenceDate = new Date()): SevenDayTrends =>
+  buildTrendWindow(records, 7, referenceDate);
