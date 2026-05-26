@@ -111,11 +111,11 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.formGroup}>
             <Text style={styles.label}>Bristol 类型</Text>
-            <ScrollView contentContainerStyle={styles.bristolContent} horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.bristolGrid}>
               {BRISTOL_TYPES.map((item) => (
                 <BristolOption key={item.value} selected={item.value === bristolType} type={item.value} onSelect={() => setBristolType(item.value)} />
               ))}
-            </ScrollView>
+            </View>
           </View>
 
           <View style={styles.formGroup}>
@@ -197,7 +197,7 @@ function BristolOption({ onSelect, selected, type }: { onSelect: () => void; sel
   };
 
   return (
-    <Animated.View style={{ transform: [{ scale }, { translateY: selected ? -4 : 0 }] }}>
+    <Animated.View style={[styles.bristolOptionWrap, { transform: [{ scale }, { translateY: selected ? -2 : 0 }] }]}>
       <Pressable onPressIn={pressIn} onPressOut={pressOut} style={[styles.bristolItem, selected && { backgroundColor: meta.bg, borderColor: meta.color, shadowColor: meta.color }]}>
         <StoolShape color={meta.color} type={type} selected={selected} />
         <Text style={[styles.bristolText, selected && { color: meta.color }]}>{type} {meta.label}</Text>
@@ -211,7 +211,7 @@ function StoolShape({ color, selected, type }: { color: string; selected: boolea
 
   if (type === 1) {
     return (
-      <Svg height={36} viewBox="0 0 40 40" width={36}>
+      <Svg height={24} viewBox="0 0 40 40" width={24}>
         <Circle cx={14} cy={18} fill={color} opacity={opacity} r={4} />
         <Circle cx={26} cy={14} fill={color} opacity={opacity} r={5} />
         <Circle cx={22} cy={26} fill={color} opacity={opacity} r={4.5} />
@@ -221,14 +221,14 @@ function StoolShape({ color, selected, type }: { color: string; selected: boolea
 
   if (type === 4) {
     return (
-      <Svg height={36} viewBox="0 0 40 40" width={36}>
+      <Svg height={24} viewBox="0 0 40 40" width={24}>
         <Rect fill={color} height={10} opacity={opacity} rx={5} width={24} x={8} y={15} />
       </Svg>
     );
   }
 
   return (
-    <Svg height={36} viewBox="0 0 40 40" width={36}>
+    <Svg height={24} viewBox="0 0 40 40" width={24}>
       <Path d={type <= 3 ? "M10 20c0-3.3 2.7-6 6-6h8c3.3 0 6 2.7 6 6s-2.7 6-6 6h-8c-3.3 0-6-2.7-6-6z" : type <= 5 ? "M10 20a5 5 0 1 0 10 0 5 5 0 1 0-10 0zM22 18a6 6 0 1 0 12 0 6 6 0 1 0-12 0z" : "M20 12c-4 0-7 2.5-8 6-3 0-5 2-5 5s2.5 4 5 4h16c3 0 5-1.5 5-4s-2-5-5-5c0-3.5-3.5-6-8-6z"} fill={color} opacity={opacity} />
     </Svg>
   );
@@ -294,27 +294,31 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: spacing.sm,
   },
-  bristolContent: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
+  bristolGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingVertical: 4,
+  },
+  bristolOptionWrap: {
+    width: "23.2%",
   },
   bristolItem: {
     alignItems: "center",
     backgroundColor: colors.surface,
     borderColor: "transparent",
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 2,
-    gap: spacing.sm,
-    height: 72,
+    gap: 4,
+    height: 56,
     justifyContent: "center",
     shadowOpacity: 0.18,
     shadowRadius: 18,
-    width: 68,
+    width: "100%",
   },
   bristolText: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "700",
   },
   colorRow: {
