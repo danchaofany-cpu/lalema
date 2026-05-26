@@ -1,6 +1,6 @@
 import { Link } from "expo-router";
 import { Camera, Edit3, Smile } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
 import { RecordSheet } from "../src/components/RecordSheet";
@@ -15,7 +15,8 @@ const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDa
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 
 export default function HomeScreen() {
-  const records = useRecordsStore((state) => state.visibleRecords());
+  const allRecords = useRecordsStore((state) => state.records);
+  const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
   const latest = records[0] ?? null;
   const today = new Date();
   const [recordSheetVisible, setRecordSheetVisible] = useState(false);

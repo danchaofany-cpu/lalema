@@ -1,5 +1,6 @@
 import { buildSevenDayTrends, type BristolType } from "@lalema/shared";
 import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
+import { useMemo } from "react";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -36,7 +37,8 @@ const recentDays = () => {
 const formatDay = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 
 export default function TrendsScreen() {
-  const records = useRecordsStore((state) => state.visibleRecords());
+  const allRecords = useRecordsStore((state) => state.records);
+  const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
   const trends = buildSevenDayTrends(records);
   const total = Math.max(trends.total, 1);
   const hasRecords = trends.total > 0;

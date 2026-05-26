@@ -1,20 +1,60 @@
 import { Tabs } from "expo-router";
 import { ChartPie, Home, UserRound } from "lucide-react-native";
-import { useEffect } from "react";
-import { StyleSheet, Text, View, type ColorValue } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
 import { useRecordsStore } from "../src/store/recordsStore";
-import { colors, radii } from "../src/theme";
+import { colors } from "../src/theme";
 
-const tabIcon =
-  (Icon: typeof Home) =>
-  ({ color, focused }: { color: string; focused: boolean }) => (
-    <View style={styles.iconWrap}>
-      <View style={[styles.activeLine, focused && styles.activeLineVisible]} />
-      <View style={styles.iconLayer}>
-        <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.45 : 2.1} />
-      </View>
+const tabs = [
+  { key: "index", title: "今日", Icon: Home },
+  { key: "trends", title: "趋势", Icon: ChartPie },
+  { key: "profile", title: "我的", Icon: UserRound },
+];
+
+function PrototypeTabBar({ descriptors, navigation, state }: any) {
+  const indicator = useRef(new Animated.Value(0)).current;
+  const visibleRoutes = state.routes.filter((route: any) => descriptors[route.key]?.options?.href !== null);
+  const activeRoute = state.routes[state.index];
+  const activeIndex = Math.max(0, visibleRoutes.findIndex((route: any) => route.key === activeRoute.key));
+
+  useEffect(() => {
+    Animated.spring(indicator, {
+      damping: 12,
+      mass: 0.85,
+      stiffness: 170,
+      toValue: activeIndex,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, indicator]);
+
+  return (
+    <View style={styles.tabShell}>
+      <Animated.View style={[styles.navIndicator, { transform: [{ translateX: indicator.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 82, 164] }) }] }]} />
+      {visibleRoutes.map((route: any) => {
+        const option = descriptors[route.key]?.options ?? {};
+        const config = tabs.find((item) => item.key === route.name);
+        if (!config) {
+          return null;
+        }
+        const focused = route.key === activeRoute.key;
+        const color = focused ? colors.text : colors.navInactive;
+        const Icon = config.Icon;
+
+        return (
+          <Pressable
+            accessibilityRole="button"
+            key={route.key}
+            onPress={() => navigation.navigate(route.name)}
+            style={({ pressed }) => [styles.navItem, pressed && styles.navPressed]}
+          >
+            <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.5 : 2} />
+            <Text style={[styles.navText, focused && styles.navTextActive]}>{option.title ?? config.title}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
+}
 
 export default function Layout() {
   const hydrate = useRecordsStore((state) => state.hydrate);
@@ -34,18 +74,14 @@ export default function Layout() {
 
   return (
     <Tabs
+      tabBar={(props) => <PrototypeTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.navInactive,
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarStyle: styles.tabBar,
-        tabBarItemStyle: styles.tabItem,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "今日", tabBarIcon: tabIcon(Home) }} />
-      <Tabs.Screen name="trends" options={{ title: "趋势", tabBarIcon: tabIcon(ChartPie) }} />
-      <Tabs.Screen name="profile" options={{ title: "我的", tabBarIcon: tabIcon(UserRound) }} />
+      <Tabs.Screen name="index" options={{ title: "今日" }} />
+      <Tabs.Screen name="trends" options={{ title: "趋势" }} />
+      <Tabs.Screen name="profile" options={{ title: "我的" }} />
       <Tabs.Screen name="knowledge" options={{ href: null }} />
       <Tabs.Screen name="record" options={{ href: null }} />
       <Tabs.Screen name="history" options={{ href: null }} />
@@ -69,55 +105,53 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.muted,
   },
-  tabBar: {
+  tabShell: {
+    alignItems: "center",
     backgroundColor: "rgba(255,255,255,0.88)",
     borderColor: "rgba(255,255,255,0.55)",
     borderRadius: 30,
-    borderTopColor: "rgba(255,255,255,0.55)",
     borderWidth: StyleSheet.hairlineWidth,
+    bottom: 30,
+    flexDirection: "row",
     height: 66,
-    left: 64,
-    paddingBottom: 6,
-    paddingHorizontal: 8,
-    paddingTop: 7,
+    left: "50%",
+    marginLeft: -130,
+    padding: 8,
     position: "absolute",
-    right: 64,
     shadowColor: colors.shadow,
     shadowOffset: { height: 8, width: 0 },
     shadowOpacity: 0.16,
     shadowRadius: 24,
+    width: 260,
   },
-  tabItem: {
-    borderRadius: 22,
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0,
-    marginTop: 0,
-  },
-  iconWrap: {
-    alignItems: "center",
-    borderRadius: 22,
-    height: 34,
-    justifyContent: "center",
-    position: "relative",
-    width: 58,
-  },
-  iconLayer: {
-    zIndex: 2,
-  },
-  activeLine: {
+  navIndicator: {
     backgroundColor: colors.background,
-    borderRadius: radii.pill,
-    bottom: 0,
-    height: 30,
-    opacity: 0,
+    borderRadius: 22,
+    bottom: 8,
+    left: 8,
     position: "absolute",
-    width: 58,
+    top: 8,
+    width: 78,
+    zIndex: 0,
+  },
+  navItem: {
+    alignItems: "center",
+    borderRadius: 20,
+    flex: 1,
+    gap: 4,
+    justifyContent: "center",
+    paddingVertical: 10,
     zIndex: 1,
   },
-  activeLineVisible: {
-    opacity: 1,
+  navPressed: {
+    transform: [{ scale: 0.92 }],
+  },
+  navText: {
+    color: colors.navInactive,
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  navTextActive: {
+    color: colors.text,
   },
 });

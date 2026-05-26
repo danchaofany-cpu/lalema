@@ -1,5 +1,6 @@
 import { type Href, useRouter } from "expo-router";
 import { Clock3 } from "lucide-react-native";
+import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { RecordSummary } from "../src/components/RecordSummary";
 import { Screen } from "../src/components/Screen";
@@ -8,7 +9,8 @@ import { colors, radii, spacing } from "../src/theme";
 
 export default function HistoryScreen() {
   const router = useRouter();
-  const records = useRecordsStore((state) => state.visibleRecords());
+  const allRecords = useRecordsStore((state) => state.records);
+  const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
 
   return (
     <Screen>
