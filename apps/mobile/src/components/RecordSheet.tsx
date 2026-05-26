@@ -127,8 +127,15 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
                   accessibilityLabel={item.label}
                   key={item.label}
                   onPress={() => setColor(item)}
-                  style={[styles.swatch, { backgroundColor: item.value }, color.label === item.label && styles.swatchSelected]}
-                />
+                  style={[styles.swatchButton, color.label === item.label && styles.swatchButtonSelected]}
+                >
+                  <View style={[styles.swatch, { backgroundColor: item.value }]} />
+                  {color.label === item.label ? (
+                    <View style={styles.swatchCheck}>
+                      <Check color={colors.surfacePure} size={10} strokeWidth={3} />
+                    </View>
+                  ) : null}
+                </Pressable>
               ))}
             </View>
           </View>
@@ -328,21 +335,36 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     justifyContent: "center",
   },
-  swatch: {
+  swatchButton: {
+    alignItems: "center",
     borderColor: "transparent",
-    borderRadius: 18,
-    borderWidth: 3,
+    borderRadius: 23,
+    borderWidth: 2,
+    height: 46,
+    justifyContent: "center",
+    position: "relative",
+    width: 46,
+  },
+  swatchButtonSelected: {
+    borderColor: colors.primary,
+  },
+  swatch: {
+    borderRadius: 17,
     height: 34,
-    shadowColor: "#000000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
     width: 34,
   },
-  swatchSelected: {
-    borderColor: colors.surface,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.8,
-    shadowRadius: 0,
+  swatchCheck: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderColor: colors.background,
+    borderRadius: 9,
+    borderWidth: 2,
+    bottom: 0,
+    height: 18,
+    justifyContent: "center",
+    position: "absolute",
+    right: 0,
+    width: 18,
   },
   tagGroup: {
     flexDirection: "row",
