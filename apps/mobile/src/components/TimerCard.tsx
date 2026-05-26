@@ -1,5 +1,5 @@
 import { Clock3 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing } from "../theme";
 
@@ -99,16 +99,23 @@ export function TimerCard({ onRunningChange, onFinish }: TimerCardProps) {
   const hint = seconds >= 300 ? "腿可能要麻了哦，准备结束吧" : seconds >= 180 ? "不要太用力，顺其自然" : running ? "深呼吸，慢慢来..." : "带薪如厕，顺便做个记录";
   const warning = seconds >= 300;
 
-  const rippleStyle = (value: Animated.Value) => ({
-    opacity: value.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] }),
-    transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.8, 3.5] }) }],
-  });
+  const rippleStyles = useMemo(
+    () =>
+      [rippleOne, rippleTwo, rippleThree].map((value) => ({
+        opacity: value.interpolate({
+          inputRange: [0, 0.12, 0.72, 1],
+          outputRange: [0, 0.22, 0.08, 0],
+        }),
+        transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.65, 3.5] }) }],
+      })),
+    [rippleOne, rippleThree, rippleTwo],
+  );
 
   return (
     <Animated.View style={[styles.card, { backgroundColor, minHeight: height }, running && styles.runningCard]}>
       <View pointerEvents="none" style={[styles.rippleWrap, running && styles.rippleVisible]}>
-        {[rippleOne, rippleTwo, rippleThree].map((value, index) => (
-          <Animated.View key={index} style={[styles.ripple, warning && styles.warningRipple, rippleStyle(value)]} />
+        {rippleStyles.map((style, index) => (
+          <Animated.View key={index} style={[styles.ripple, warning && styles.warningRipple, style]} />
         ))}
       </View>
 
@@ -193,6 +200,9 @@ const styles = StyleSheet.create({
   },
   displayRunning: {
     color: colors.timerZenText,
+    lineHeight: 64,
+    minWidth: 190,
+    textAlign: "center",
     textShadowColor: "rgba(0,0,0,0.2)",
     textShadowOffset: { height: 4, width: 0 },
     textShadowRadius: 16,
