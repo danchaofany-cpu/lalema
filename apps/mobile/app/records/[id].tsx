@@ -25,6 +25,13 @@ export default function RecordDetailScreen() {
   const [tendency, setTendency] = useState<StoolTendency>(initial?.tendency ?? "正常");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [habits, setHabits] = useState<HabitTag[]>(initial?.habits ?? []);
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/");
+  };
 
   if (!id || !record || record.deletedAt !== null) {
     return (
@@ -33,8 +40,8 @@ export default function RecordDetailScreen() {
           <Text style={styles.title}>记录不存在</Text>
           <Text style={styles.subtitle}>这条记录可能已经被删除。</Text>
         </View>
-        <Pressable onPress={() => router.replace("/history")} style={styles.saveButton}>
-          <Text style={styles.saveText}>返回最近记录</Text>
+        <Pressable onPress={goBack} style={styles.saveButton}>
+          <Text style={styles.saveText}>返回</Text>
         </Pressable>
       </Screen>
     );
@@ -52,12 +59,16 @@ export default function RecordDetailScreen() {
       notes,
       habits,
     });
-    router.replace("/history");
+    goBack();
   };
 
   const remove = () => {
     deleteRecord(id);
-    router.replace("/history");
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/");
   };
 
   const confirmRemove = () => {
@@ -77,12 +88,12 @@ export default function RecordDetailScreen() {
   return (
     <Screen>
       <View style={styles.headerRow}>
-        <Pressable accessibilityLabel="返回最近记录" accessibilityRole="button" hitSlop={10} onPress={() => router.replace("/history")} style={styles.backButton}>
+        <Pressable accessibilityLabel="返回上一页" accessibilityRole="button" hitSlop={10} onPress={goBack} style={styles.backButton}>
           <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>编辑记录</Text>
-          <Text style={styles.subtitle}>按真实感受调整后保存</Text>
+          <Text style={styles.title}>记录详情</Text>
+          <Text style={styles.subtitle}>{new Date(record.recordedAt).toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
         </View>
       </View>
 
@@ -188,59 +199,60 @@ const styles = StyleSheet.create({
   headerRow: {
     alignItems: "center",
     flexDirection: "row",
-    minHeight: 72,
+    minHeight: 56,
   },
   backButton: {
     alignItems: "center",
     backgroundColor: colors.surfacePure,
-    borderRadius: 22,
-    height: 44,
+    borderRadius: 18,
+    height: 38,
     justifyContent: "center",
-    width: 44,
+    width: 38,
   },
   headerCopy: {
     flex: 1,
     marginLeft: spacing.md,
   },
   title: {
-    color: colors.primary,
-    fontSize: 33,
-    fontWeight: "900",
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: "800",
     letterSpacing: 0,
   },
   subtitle: {
     color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.sm,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: spacing.xs,
   },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: radii.card,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
-    gap: spacing.md,
-    padding: spacing.lg,
+    gap: spacing.sm,
+    padding: 14,
   },
   label: {
     color: colors.text,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "800",
   },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.sm,
+    gap: 8,
+    justifyContent: "center",
   },
   option: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    flexBasis: "30%",
-    flexGrow: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+    minHeight: 46,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    width: "31%",
   },
   optionActive: {
     backgroundColor: colors.primaryMuted,
@@ -248,13 +260,15 @@ const styles = StyleSheet.create({
   },
   optionText: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
+    textAlign: "center",
   },
   optionMeta: {
     color: colors.muted,
-    fontSize: 12,
-    marginTop: spacing.xs,
+    fontSize: 10,
+    marginTop: 2,
+    textAlign: "center",
   },
   optionTextActive: {
     color: colors.primaryDark,
@@ -266,8 +280,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     color: colors.text,
     fontSize: 15,
-    minHeight: 96,
-    padding: spacing.lg,
+    minHeight: 74,
+    padding: spacing.md,
     textAlignVertical: "top",
   },
   saveButton: {
@@ -277,11 +291,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
     justifyContent: "center",
-    padding: spacing.lg,
+    padding: 14,
   },
   saveText: {
     color: colors.surface,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "800",
   },
   deleteButton: {
@@ -293,11 +307,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: "center",
-    padding: spacing.lg,
+    padding: 14,
   },
   deleteText: {
     color: colors.danger,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "800",
   },
   preview: {

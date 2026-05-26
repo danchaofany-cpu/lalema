@@ -10,6 +10,7 @@ import { colors, radii, spacing } from "../theme";
 type RecordSheetProps = {
   aiPrefill?: boolean;
   durationSeconds?: number | null;
+  photoLocalUri?: string | null;
   visible: boolean;
   onClose: () => void;
 };
@@ -43,7 +44,7 @@ const formatDuration = (seconds: number) => {
   return `${minutes} 分 ${rest.toString().padStart(2, "0")} 秒`;
 };
 
-export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, visible }: RecordSheetProps) {
+export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, photoLocalUri = null, visible }: RecordSheetProps) {
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
   const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
   const [bristolType, setBristolType] = useState<BristolType>(4);
@@ -83,7 +84,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
         ...payload,
         aiExplanation: "AI 已根据照片预填 Bristol 类型、颜色和状态，请以你的确认结果为准。",
         confidence: 0.86,
-        photoLocalUri: "ai-prefill://temporary-photo",
+        photoLocalUri: photoLocalUri ?? "ai-prefill://temporary-photo",
         photoRemoteKey: null,
         photoRetention: "no_upload",
       });
@@ -236,7 +237,7 @@ function StoolShape({ color, selected, type }: { color: string; selected: boolea
 
 const styles = StyleSheet.create({
   overlay: {
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: "rgba(245,246,243,0.78)",
     bottom: 0,
     left: 0,
     position: "absolute",
@@ -298,6 +299,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
+    justifyContent: "center",
     paddingVertical: 4,
   },
   bristolOptionWrap: {
@@ -312,8 +314,6 @@ const styles = StyleSheet.create({
     gap: 4,
     height: 56,
     justifyContent: "center",
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
     width: "100%",
   },
   bristolText: {
@@ -324,6 +324,7 @@ const styles = StyleSheet.create({
   colorRow: {
     flexDirection: "row",
     gap: spacing.lg,
+    justifyContent: "center",
   },
   swatch: {
     borderColor: "transparent",
@@ -345,6 +346,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
+    justifyContent: "center",
   },
   tag: {
     backgroundColor: colors.surface,

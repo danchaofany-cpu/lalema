@@ -1,7 +1,8 @@
-import { Link } from "expo-router";
-import { Camera, Edit3, Smile } from "lucide-react-native";
+import { type Href, useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useMemo, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
@@ -13,15 +14,20 @@ const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "�
 
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 export default function HomeScreen() {
+  const router = useRouter();
   const allRecords = useRecordsStore((state) => state.records);
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
-  const latest = records[0] ?? null;
   const today = new Date();
+  const todayRecords = useMemo(() => records.filter((record) => isSameDay(new Date(record.recordedAt), today)).slice(0, 3), [records, today]);
   const [recordSheetVisible, setRecordSheetVisible] = useState(false);
   const [aiPrefill, setAiPrefill] = useState(false);
   const [scannerVisible, setScannerVisible] = useState(false);
+  const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
   const depth = useRef(new Animated.Value(0)).current;
@@ -44,10 +50,25 @@ export default function HomeScreen() {
   const closeRecordSheet = () => {
     setRecordSheetVisible(false);
     setTimerDuration(null);
+    setSelectedPhotoUri(null);
     setDepth(timerRunning);
   };
 
-  const startAiFlow = () => {
+  const closePhotoChoice = () => {
+    setPhotoChoiceVisible(false);
+    setPhotoError("");
+    setDepth(timerRunning || recordSheetVisible || scannerVisible);
+  };
+
+  const openPhotoChoice = () => {
+    setPhotoError("");
+    setPhotoChoiceVisible(true);
+    setDepth(true);
+  };
+
+  const startAiFlow = (photoUri: string) => {
+    setSelectedPhotoUri(photoUri);
+    setPhotoChoiceVisible(false);
     setScannerVisible(true);
     setDepth(true);
     setTimeout(() => {
@@ -56,6 +77,33 @@ export default function HomeScreen() {
       setTimerDuration(null);
       setRecordSheetVisible(true);
     }, 1500);
+  };
+
+  const choosePhoto = async (source: "camera" | "library") => {
+    setPhotoError("");
+    try {
+      const permission = source === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        setPhotoError(source === "camera" ? "需要相机权限才能拍照辅助。也可以从相册选择。" : "需要相册权限才能上传照片。也可以直接手动记录。");
+        return;
+      }
+
+      const result = source === "camera"
+        ? await ImagePicker.launchCameraAsync({ allowsEditing: false, mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 })
+        : await ImagePicker.launchImageLibraryAsync({ allowsEditing: false, mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 });
+
+      if (!result.canceled) {
+        const uri = result.assets[0]?.uri;
+        if (uri) {
+          startAiFlow(uri);
+        }
+      }
+    } catch {
+      setPhotoError(source === "camera" ? "无法打开相机，请试试从相册选择。" : "无法打开相册，请稍后再试。");
+    }
   };
 
   const onTimerRunningChange = (running: boolean) => {
@@ -100,7 +148,7 @@ export default function HomeScreen() {
               description="AI 预填，本地核对"
               tone="ai"
               title="拍照辅助"
-              onPress={startAiFlow}
+              onPress={openPhotoChoice}
             />
           </View>
 
@@ -108,23 +156,29 @@ export default function HomeScreen() {
 
           <View style={styles.sectionTitle}>
             <Text style={styles.sectionText}>今日回顾</Text>
-            <Text style={styles.sectionAction}>最近记录</Text>
+            <Pressable hitSlop={8} onPress={() => router.push("/history")}>
+              <Text style={styles.sectionAction}>最近记录 ›</Text>
+            </Pressable>
           </View>
 
           <Card style={styles.historyCard}>
-            {latest ? (
-              <Link href={`/records/${latest.id}`} asChild>
-                <Pressable style={styles.historyItem}>
+            {todayRecords.length ? (
+              todayRecords.map((record, index) => (
+                <Pressable
+                  key={record.id}
+                  onPress={() => router.push(`/records/${record.id}` as Href)}
+                  style={[styles.historyItem, index < todayRecords.length - 1 && styles.historyItemBorder]}
+                >
                   <View style={styles.historyInfo}>
                     <View style={styles.historyMainRow}>
-                      <View style={[styles.colorDot, { backgroundColor: latest.color.includes("绿") ? "#879A6B" : "#A67C52" }]} />
-                      <Text style={styles.historyMainText}>{latest.tendency === "正常" ? "形态理想" : latest.tendency}</Text>
+                      <View style={[styles.colorDot, { backgroundColor: record.color.includes("绿") ? "#879A6B" : "#A67C52" }]} />
+                      <Text style={styles.historyMainText}>Bristol {record.bristolType}型 · {record.tendency}</Text>
                     </View>
-                    <Text style={styles.historyTags}>{latest.habits.length ? `🏷️ ${latest.habits.join(" · ")}` : `类型 ${latest.bristolType} · ${latest.color}`}</Text>
+                    <Text style={styles.historyTags}>{record.habits.length ? record.habits.join(" · ") : record.color}</Text>
                   </View>
-                  <Text style={styles.historyTime}>{formatTime(latest.recordedAt)}</Text>
+                  <Text style={styles.historyTime}>{formatTime(record.recordedAt)}</Text>
                 </Pressable>
-              </Link>
+              ))
             ) : (
               <View style={styles.emptyState}>
                 <Smile color={colors.primary} size={32} strokeWidth={2.3} />
@@ -135,8 +189,9 @@ export default function HomeScreen() {
         </ScrollView>
       </Animated.View>
 
+      <PhotoAssistSheet error={photoError} onClose={closePhotoChoice} onPickCamera={() => void choosePhoto("camera")} onPickLibrary={() => void choosePhoto("library")} visible={photoChoiceVisible} />
       <AiScanningSheet visible={scannerVisible} />
-      <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} visible={recordSheetVisible} />
+      <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visible={recordSheetVisible} />
     </>
   );
 }
@@ -162,6 +217,38 @@ function ActionCard({ Icon, description, onPress, title, tone }: { Icon: typeof 
         <Text style={styles.actionDesc}>{description}</Text>
       </Pressable>
     </Animated.View>
+  );
+}
+
+function PhotoAssistSheet({ error, onClose, onPickCamera, onPickLibrary, visible }: { error: string; onClose: () => void; onPickCamera: () => void; onPickLibrary: () => void; visible: boolean }) {
+  return (
+    <Modal animationType="slide" transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.photoOverlay} />
+      <View style={styles.photoSheet}>
+        <View style={styles.photoSheetHeader}>
+          <View>
+            <Text style={styles.photoSheetTitle}>拍照辅助</Text>
+            <Text style={styles.photoSheetSub}>选择来源，识别后还可以自己确认</Text>
+          </View>
+          <Pressable hitSlop={10} onPress={onClose} style={styles.photoClose}>
+            <X color={colors.muted} size={20} strokeWidth={2.3} />
+          </Pressable>
+        </View>
+        <View style={styles.photoActions}>
+          <Pressable onPress={onPickCamera} style={styles.photoAction}>
+            <Camera color={colors.text} size={22} strokeWidth={2.4} />
+            <Text style={styles.photoActionTitle}>拍一张</Text>
+            <Text style={styles.photoActionHint}>唤醒相机</Text>
+          </Pressable>
+          <Pressable onPress={onPickLibrary} style={styles.photoAction}>
+            <ImagePlus color={colors.text} size={22} strokeWidth={2.4} />
+            <Text style={styles.photoActionTitle}>相册上传</Text>
+            <Text style={styles.photoActionHint}>选择已有照片</Text>
+          </Pressable>
+        </View>
+        {error ? <Text style={styles.photoError}>{error}</Text> : <Text style={styles.photoPrivacy}>照片仅用于辅助填写，保存前你可以继续调整所有字段。</Text>}
+      </View>
+    </Modal>
   );
 }
 
@@ -283,6 +370,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: spacing.lg,
   },
+  historyItemBorder: {
+    borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   historyInfo: {
     gap: 6,
   },
@@ -320,6 +411,83 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     lineHeight: 20,
+    textAlign: "center",
+  },
+  photoOverlay: {
+    backgroundColor: "rgba(245,246,243,0.78)",
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
+  },
+  photoSheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    bottom: 0,
+    gap: spacing.lg,
+    left: 0,
+    padding: spacing.xl,
+    position: "absolute",
+    right: 0,
+  },
+  photoSheetHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  photoSheetTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  photoSheetSub: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  photoClose: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    width: 36,
+  },
+  photoActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  photoAction: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    flex: 1,
+    gap: 6,
+    padding: spacing.lg,
+  },
+  photoActionTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  photoActionHint: {
+    color: colors.muted,
+    fontSize: 11,
+  },
+  photoError: {
+    color: colors.danger,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  photoPrivacy: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
     textAlign: "center",
   },
 });

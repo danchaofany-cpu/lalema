@@ -1,4 +1,4 @@
-import { Tabs } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import { ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
@@ -12,9 +12,11 @@ const tabs = [
 ];
 
 function PrototypeTabBar({ descriptors, navigation, state }: any) {
+  const pathname = usePathname();
   const indicator = useRef(new Animated.Value(0)).current;
   const visibleRoutes = state.routes.filter((route: any) => descriptors[route.key]?.options?.href !== null);
   const activeRoute = state.routes[state.index];
+  const activeOptions = descriptors[activeRoute.key]?.options ?? {};
   const activeIndex = Math.max(0, visibleRoutes.findIndex((route: any) => route.key === activeRoute.key));
 
   useEffect(() => {
@@ -26,6 +28,10 @@ function PrototypeTabBar({ descriptors, navigation, state }: any) {
       useNativeDriver: true,
     }).start();
   }, [activeIndex, indicator]);
+
+  if (!["/", "/trends", "/profile"].includes(pathname) || activeOptions.href === null) {
+    return null;
+  }
 
   return (
     <View style={styles.tabShell}>
