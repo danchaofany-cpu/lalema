@@ -4,6 +4,7 @@ import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
+import { HistorySheet } from "../src/components/HistorySheet";
 import { ModalBackdrop } from "../src/components/ModalBackdrop";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
@@ -26,6 +27,8 @@ export default function HomeScreen() {
   const [recordSheetVisible, setRecordSheetVisible] = useState(false);
   const [aiPrefill, setAiPrefill] = useState(false);
   const [scannerVisible, setScannerVisible] = useState(false);
+  const [historyVisible, setHistoryVisible] = useState(false);
+  const [selectedHistoryRecordId, setSelectedHistoryRecordId] = useState<string | null>(null);
   const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
@@ -46,6 +49,18 @@ export default function HomeScreen() {
     setTimerDuration(durationSeconds);
     setRecordSheetVisible(true);
     setDepth(true);
+  };
+
+  const openHistorySheet = (recordId: string | null = null) => {
+    setSelectedHistoryRecordId(recordId);
+    setHistoryVisible(true);
+    setDepth(true);
+  };
+
+  const closeHistorySheet = () => {
+    setHistoryVisible(false);
+    setSelectedHistoryRecordId(null);
+    setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible);
   };
 
   const closeRecordSheet = () => {
@@ -156,7 +171,7 @@ export default function HomeScreen() {
 
           <View style={styles.sectionTitle}>
             <Text style={styles.sectionText}>今日回顾</Text>
-            <Pressable hitSlop={8} onPress={() => router.push("/history")}>
+            <Pressable hitSlop={8} onPress={() => openHistorySheet()}>
               <Text style={styles.sectionAction}>最近记录 ›</Text>
             </Pressable>
           </View>
@@ -166,7 +181,7 @@ export default function HomeScreen() {
               todayRecords.map((record, index) => (
                 <Pressable
                   key={record.id}
-                  onPress={() => router.push(`/records/${record.id}` as Href)}
+                  onPress={() => openHistorySheet(record.id)}
                   style={[styles.historyItem, index < todayRecords.length - 1 && styles.historyItemBorder]}
                 >
                   <View style={styles.historyInfo}>
@@ -190,6 +205,19 @@ export default function HomeScreen() {
       </Animated.View>
 
       <PhotoAssistSheet error={photoError} onClose={closePhotoChoice} onPickCamera={() => void choosePhoto("camera")} onPickLibrary={() => void choosePhoto("library")} visible={photoChoiceVisible} />
+      <HistorySheet
+        records={records}
+        selectedRecordId={selectedHistoryRecordId}
+        visible={historyVisible}
+        onClose={closeHistorySheet}
+        onEditRecord={(record) => {
+          setHistoryVisible(false);
+          setSelectedHistoryRecordId(null);
+          setDepth(timerRunning);
+          router.push(`/records/${record.id}` as Href);
+        }}
+        onSelectRecord={setSelectedHistoryRecordId}
+      />
       <AiScanningSheet visible={scannerVisible} />
       <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visible={recordSheetVisible} />
     </>
