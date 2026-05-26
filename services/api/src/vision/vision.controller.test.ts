@@ -32,7 +32,7 @@ describe("VisionController", () => {
       });
   });
 
-  it("POST /vision/analyze-upload stores a local upload and returns a remote key", async () => {
+  it("POST /vision/analyze-upload analyzes an upload without persisting photos by default", async () => {
     await request(app.getHttpServer())
       .post("/vision/analyze-upload")
       .field("recordId", "record_upload_1")
@@ -44,7 +44,7 @@ describe("VisionController", () => {
       .expect(({ body }) => {
         expect(body.provider).toBe("mock-vision");
         expect(body.recordId).toBe("record_upload_1");
-        expect(body.photoRemoteKey).toContain("local/");
+        expect(body.photoRemoteKey).toBeNull();
       });
   });
 });

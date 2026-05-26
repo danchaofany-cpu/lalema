@@ -1,4 +1,4 @@
-import { Body, Controller, Inject, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Inject, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { VisionAnalyzeRequest, VisionAnalyzeResult } from "@lalema/shared";
 import { memoryStorage } from "multer";
@@ -26,6 +26,9 @@ export class VisionController {
     @UploadedFile() file: Express.Multer.File,
     @Body() body: VisionAnalyzeRequest,
   ): Promise<VisionAnalyzeResult> {
+    if (!file) {
+      throw new BadRequestException("photo file is required");
+    }
     return this.visionService.analyzeUploadedFile(file, body);
   }
 }

@@ -1,4 +1,4 @@
-import type { BristolType, HabitTag, StoolTendency } from "@lalema/shared";
+import type { BristolType, HabitTag, StoolTendency, VisionAnalyzeResult } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { Check } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +12,7 @@ type RecordSheetProps = {
   aiPrefill?: boolean;
   durationSeconds?: number | null;
   photoLocalUri?: string | null;
+  visionResult?: VisionAnalyzeResult | null;
   visible: boolean;
   onClose: () => void;
 };
@@ -45,7 +46,14 @@ const formatDuration = (seconds: number) => {
   return `${minutes} 分 ${rest.toString().padStart(2, "0")} 秒`;
 };
 
-export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, photoLocalUri = null, visible }: RecordSheetProps) {
+const matchColorOption = (label?: string) => {
+  if (!label) {
+    return colorOptions[0];
+  }
+  return colorOptions.find((item) => label.includes(item.label) || item.label.includes(label)) ?? colorOptions[0];
+};
+
+export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, photoLocalUri = null, visionResult = null, visible }: RecordSheetProps) {
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
   const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
   const [bristolType, setBristolType] = useState<BristolType>(4);
@@ -57,11 +65,11 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
     if (!visible) {
       return;
     }
-    setBristolType(4);
-    setColor(colorOptions[0]);
-    setHabits(aiPrefill ? ["蔬果"] : []);
+    setBristolType(visionResult?.bristolType ?? 4);
+    setColor(matchColorOption(visionResult?.color));
+    setHabits([]);
     setNotes(durationSeconds ? `计时 ${formatDuration(durationSeconds)}` : "");
-  }, [aiPrefill, durationSeconds, visible]);
+  }, [durationSeconds, visible, visionResult]);
 
   const selectedMeta = bristolMeta[bristolType];
   const tendency = BRISTOL_TYPES.find((item) => item.value === bristolType)?.tendency ?? "正常";
@@ -83,11 +91,11 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
     if (aiPrefill) {
       addPhotoRecord({
         ...payload,
-        aiExplanation: "AI 已根据照片预填 Bristol 类型、颜色和状态，请以你的确认结果为准。",
-        confidence: 0.86,
+        aiExplanation: visionResult?.explanation ?? "AI 已根据照片预填 Bristol 类型、颜色和状态，请以你的确认结果为准。",
+        confidence: visionResult?.confidence ?? 0.68,
         photoLocalUri: photoLocalUri ?? "ai-prefill://temporary-photo",
-        photoRemoteKey: null,
-        photoRetention: "no_upload",
+        photoRemoteKey: visionResult?.photoRemoteKey ?? null,
+        photoRetention: "delete_after_analysis",
       });
     } else {
       addManualRecord(payload);
@@ -102,7 +110,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
         {aiPrefill ? (
           <View style={styles.aiBanner}>
             <Check color={colors.primary} size={16} strokeWidth={2.6} />
-            <Text style={styles.aiBannerText}>识别完成！AI 预填结果请核对</Text>
+            <Text style={styles.aiBannerText}>识别完成，保存前请核对</Text>
           </View>
         ) : (
           <Text style={styles.title}>记录信号</Text>

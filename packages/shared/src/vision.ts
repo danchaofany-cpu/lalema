@@ -1,12 +1,13 @@
 import type { BristolType, StoolTendency } from "./records";
 import { getBristolLabel, summarizeTendency } from "./records";
 
-export type VisionProviderId = "mock-vision" | "doubao-vision" | "qwen-vl" | "openai-gpt-5-mini";
+export type VisionProviderId = "mock-vision" | "doubao-vision" | "qwen-vl" | "openai-compatible";
 
 export type VisionAnalyzeRequest = {
   recordId?: string;
   photoLocalUri?: string;
-  photoRemoteKey?: string;
+  photoRemoteKey?: string | null;
+  photoDataUrl?: string;
 };
 
 export type VisionAnalyzeResult = {

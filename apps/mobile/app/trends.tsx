@@ -1,7 +1,8 @@
-import { buildTrendWindow, type BristolType, type TrendWindowDays } from "@lalema/shared";
+import { buildTrendWindow, type BristolType, type DailyCopyResponse, type RecentAdviceResponse, type TrendWindowDays } from "@lalema/shared";
 import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -43,8 +44,27 @@ export default function TrendsScreen() {
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
   const [selectedRange, setSelectedRange] = useState<TrendWindowDays>(7);
   const [calendarVisible, setCalendarVisible] = useState(false);
+  const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
+  const [recentAdvice, setRecentAdvice] = useState<RecentAdviceResponse | null>(null);
   const trends = useMemo(() => buildTrendWindow(records, selectedRange), [records, selectedRange]);
   const trendDays = useMemo(() => recentDays(selectedRange), [selectedRange]);
+  const adviceRecords = useMemo(() => {
+    const end = Date.now();
+    const start = end - selectedRange * 24 * 60 * 60 * 1000;
+    return records
+      .filter((record) => {
+        const recordedAt = new Date(record.recordedAt).getTime();
+        return recordedAt >= start && recordedAt <= end;
+      })
+      .map((record) => ({
+        bristolType: record.bristolType,
+        color: record.color,
+        habits: record.habits,
+        recordedAt: record.recordedAt,
+        shape: record.shape,
+        tendency: record.tendency,
+      }));
+  }, [records, selectedRange]);
   const total = Math.max(trends.total, 1);
   const hasRecords = trends.total > 0;
   const hasEnoughData = trends.total >= 5;
@@ -59,13 +79,49 @@ export default function TrendsScreen() {
 
   const countForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
 
+  useEffect(() => {
+    let active = true;
+    fetchDailyCopy()
+      .then((copy) => {
+        if (active) {
+          setDailyCopy(copy);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setDailyCopy(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchRecentAdvice({ records: adviceRecords, windowDays: selectedRange })
+      .then((advice) => {
+        if (active) {
+          setRecentAdvice(advice);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRecentAdvice(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [adviceRecords, selectedRange]);
+
   return (
     <>
       <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>趋势</Text>
-            <Text style={styles.subtitle}>看看最近的记录规律</Text>
+            <Text style={styles.subtitle}>{dailyCopy?.trends.subtitle ?? "看看最近的记录规律"}</Text>
           </View>
           <Pressable accessibilityLabel="选择统计范围" hitSlop={8} onPress={() => setCalendarVisible(true)} style={styles.roundButton}>
             <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
@@ -140,11 +196,21 @@ export default function TrendsScreen() {
             </View>
             <View style={styles.lowDataCopy}>
               <Text style={styles.lowDataTitle}>记录还不多</Text>
-              <Text style={styles.lowDataBody}>再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。</Text>
+              <Text style={styles.lowDataBody}>{recentAdvice?.advice ?? dailyCopy?.trends.lowDataHint ?? "再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。"}</Text>
             </View>
           </Card>
         ) : (
           <>
+            <Card style={styles.adviceCard}>
+              <Text style={styles.adviceTitle}>{recentAdvice?.title ?? "最近建议"}</Text>
+              <Text style={styles.adviceText}>{recentAdvice?.advice ?? dailyCopy?.trends.enoughDataHint ?? "看看类型、颜色和时段有没有变化。"}</Text>
+              <View style={styles.adviceChips}>
+                {(recentAdvice?.chips ?? ["饮水", "作息", "饮食"]).map((chip) => (
+                  <Text key={chip} style={styles.adviceChip}>{chip}</Text>
+                ))}
+              </View>
+            </Card>
+
             <Card style={styles.card}>
               <Text style={styles.cardTitle}>Bristol 类型分布</Text>
               <View style={styles.bristolBlock}>
@@ -422,6 +488,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
     marginTop: spacing.xs,
+  },
+  adviceCard: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: "rgba(67,180,85,0.18)",
+    gap: spacing.sm,
+  },
+  adviceTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  adviceText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  adviceChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  adviceChip: {
+    backgroundColor: colors.surfacePure,
+    borderRadius: radii.pill,
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: "800",
+    overflow: "hidden",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   frequencyClip: {
     marginHorizontal: -4,

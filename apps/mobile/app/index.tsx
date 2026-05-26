@@ -1,8 +1,11 @@
 import { type Href, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import type { DailyCopyResponse, VisionAnalyzeResult } from "@lalema/shared";
 import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { fetchDailyCopy } from "../src/api/aiClient";
+import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
@@ -32,6 +35,8 @@ export default function HomeScreen() {
   const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
+  const [visionResult, setVisionResult] = useState<VisionAnalyzeResult | null>(null);
+  const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
   const depth = useRef(new Animated.Value(0)).current;
@@ -44,9 +49,30 @@ export default function HomeScreen() {
     }).start();
   };
 
+  useEffect(() => {
+    let active = true;
+    fetchDailyCopy()
+      .then((copy) => {
+        if (active) {
+          setDailyCopy(copy);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setDailyCopy(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const openManualSheet = (durationSeconds: number | null = null) => {
     setAiPrefill(false);
     setTimerDuration(durationSeconds);
+    setVisionResult(null);
+    setSelectedPhotoUri(null);
     setRecordSheetVisible(true);
     setDepth(true);
   };
@@ -67,6 +93,7 @@ export default function HomeScreen() {
     setRecordSheetVisible(false);
     setTimerDuration(null);
     setSelectedPhotoUri(null);
+    setVisionResult(null);
     setDepth(timerRunning);
   };
 
@@ -82,17 +109,28 @@ export default function HomeScreen() {
     setDepth(true);
   };
 
-  const startAiFlow = (photoUri: string) => {
+  const startAiFlow = async (photoUri: string) => {
     setSelectedPhotoUri(photoUri);
     setPhotoChoiceVisible(false);
     setScannerVisible(true);
     setDepth(true);
-    setTimeout(() => {
+
+    try {
+      const result = await analyzeUploadedPhoto(photoUri, {
+        recordId: `photo_${Date.now()}`,
+      });
       setScannerVisible(false);
+      setVisionResult(result);
       setAiPrefill(true);
       setTimerDuration(null);
       setRecordSheetVisible(true);
-    }, 1500);
+    } catch {
+      setScannerVisible(false);
+      setSelectedPhotoUri(null);
+      setVisionResult(null);
+      setPhotoError("AI 识别服务暂不可用。你仍然可以手动记录，或稍后再试。");
+      setPhotoChoiceVisible(true);
+    }
   };
 
   const choosePhoto = async (source: "camera" | "library") => {
@@ -114,7 +152,7 @@ export default function HomeScreen() {
       if (!result.canceled) {
         const uri = result.assets[0]?.uri;
         if (uri) {
-          startAiFlow(uri);
+          void startAiFlow(uri);
         }
       }
     } catch {
@@ -141,7 +179,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.headerRight}>
               <Text style={styles.greeting}>上午好</Text>
-              <Text style={styles.headerHint}>顺手记一下身体信号</Text>
+              <Text style={styles.headerHint}>{dailyCopy?.home.subtitle ?? "顺手记一下身体信号"}</Text>
               <View style={styles.weekDots}>
                 {Array.from({ length: 7 }).map((_, index) => (
                   <View key={index} style={[styles.weekDot, index < Math.min(records.length, 2) && styles.weekDotActive]} />
@@ -197,14 +235,14 @@ export default function HomeScreen() {
             ) : (
               <View style={styles.emptyState}>
                 <Smile color={colors.primary} size={32} strokeWidth={2.3} />
-                <Text style={styles.emptyText}>今天还没有记录。可以手动记一次，或先开启计时器。</Text>
+                <Text style={styles.emptyText}>{dailyCopy?.home.emptyState ?? "今天还没有记录。可以手动记一次，或先开启计时器。"}</Text>
               </View>
             )}
           </Card>
         </ScrollView>
       </Animated.View>
 
-      <PhotoAssistSheet error={photoError} onClose={closePhotoChoice} onPickCamera={() => void choosePhoto("camera")} onPickLibrary={() => void choosePhoto("library")} visible={photoChoiceVisible} />
+      <PhotoAssistSheet error={photoError} hint={dailyCopy?.home.photoAssistHint} onClose={closePhotoChoice} onPickCamera={() => void choosePhoto("camera")} onPickLibrary={() => void choosePhoto("library")} visible={photoChoiceVisible} />
       <HistorySheet
         records={records}
         selectedRecordId={selectedHistoryRecordId}
@@ -219,7 +257,7 @@ export default function HomeScreen() {
         onSelectRecord={setSelectedHistoryRecordId}
       />
       <AiScanningSheet visible={scannerVisible} />
-      <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visible={recordSheetVisible} />
+      <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visionResult={visionResult} visible={recordSheetVisible} />
     </>
   );
 }
@@ -248,7 +286,7 @@ function ActionCard({ Icon, description, onPress, title, tone }: { Icon: typeof 
   );
 }
 
-function PhotoAssistSheet({ error, onClose, onPickCamera, onPickLibrary, visible }: { error: string; onClose: () => void; onPickCamera: () => void; onPickLibrary: () => void; visible: boolean }) {
+function PhotoAssistSheet({ error, hint, onClose, onPickCamera, onPickLibrary, visible }: { error: string; hint?: string; onClose: () => void; onPickCamera: () => void; onPickLibrary: () => void; visible: boolean }) {
   return (
     <BottomSheetModal dimOpacity={0.2} onClose={onClose} sheetStyle={styles.photoSheet} visible={visible}>
         <View style={styles.photoSheetHeader}>
@@ -272,7 +310,7 @@ function PhotoAssistSheet({ error, onClose, onPickCamera, onPickLibrary, visible
             <Text style={styles.photoActionHint}>选择已有照片</Text>
           </Pressable>
         </View>
-        {error ? <Text style={styles.photoError}>{error}</Text> : <Text style={styles.photoPrivacy}>照片仅用于辅助填写，保存前你可以继续调整所有字段。</Text>}
+        {error ? <Text style={styles.photoError}>{error}</Text> : <Text style={styles.photoPrivacy}>{hint ?? "照片仅用于辅助填写，保存前你可以继续调整所有字段。"}</Text>}
     </BottomSheetModal>
   );
 }

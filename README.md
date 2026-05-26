@@ -14,7 +14,7 @@
 - 拍照辅助填写、相册选择、识别失败后的手动兜底
 - 本地 JSON/CSV 导出和清空本地数据确认
 - 隐私说明、AI 识别说明、变化提醒说明、关于页面
-- Mock AI 图像识别 API
+- AI 网关 API：拍照识别、每日文案、近期建议，默认 mock，可换成服务端大模型 Key
 - 手动开发同步：移动端上传记录到 API、从 API 拉取并合并记录
 - 记录同步元数据：`deviceId`、`syncStatus`、`lastSyncedAt`
 - 匿名设备 ID 持久化，用于后续账号绑定和设备级同步
@@ -27,7 +27,7 @@
 - Expo 发布图标、启动图、权限文案和 EAS 构建配置
 - 移动端上线前检查脚本
 
-生产级账号、对象存储、后台权限和真实大模型识别会在后续阶段实现。移动端发布流程见 `docs/mobile-release.md`。
+生产级账号、对象存储和后台权限会在后续阶段实现。移动端发布流程见 `docs/mobile-release.md`。
 
 ## 开发命令
 
@@ -67,11 +67,24 @@ Supabase/PostgreSQL 配置见 `docs/supabase-setup.md`。
 
 API 线上部署见 `docs/deploy-api.md`。
 
-AI 识别 provider 当前支持：
+AI provider 默认使用 mock，方便本地开发：
 
 ```bash
 VISION_PROVIDER=mock npm run api
 ```
+
+如需接真实大模型，把 Key 放在后端环境变量里，移动端只配置 API 地址：
+
+```bash
+VISION_PROVIDER=openai-compatible \
+AI_TEXT_PROVIDER=openai-compatible \
+LLM_API_KEY=sk-... \
+LLM_VISION_MODEL=gpt-4o-mini \
+LLM_TEXT_MODEL=gpt-4o-mini \
+npm run api
+```
+
+拍照上传默认只在内存中分析，不落盘保存。只有显式设置 `VISION_SAVE_UPLOADS=true` 时，API 才会把上传图片写到 `runtime/uploads`。
 
 启动 Admin 开发后台：
 

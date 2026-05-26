@@ -37,13 +37,21 @@ export const analyzeUploadedPhoto = async (
     throw new Error("EXPO_PUBLIC_API_BASE_URL is not configured");
   }
 
-  const extension = photoLocalUri.split(".").pop()?.split("?")[0] || "jpg";
+  const extension = inferImageExtension(photoLocalUri);
   const formData = new FormData();
-  formData.append("photo", {
-    uri: photoLocalUri,
-    name: `photo.${extension}`,
-    type: extension.toLowerCase() === "png" ? "image/png" : "image/jpeg",
-  } as unknown as Blob);
+  const fileName = `photo.${extension}`;
+  const mimeType = extension.toLowerCase() === "png" ? "image/png" : extension.toLowerCase() === "webp" ? "image/webp" : "image/jpeg";
+
+  if (photoLocalUri.startsWith("blob:") || photoLocalUri.startsWith("data:")) {
+    const blob = await fetch(photoLocalUri).then((response) => response.blob());
+    formData.append("photo", blob, fileName);
+  } else {
+    formData.append("photo", {
+      uri: photoLocalUri,
+      name: fileName,
+      type: mimeType,
+    } as unknown as Blob);
+  }
 
   Object.entries(request).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
@@ -61,6 +69,17 @@ export const analyzeUploadedPhoto = async (
   }
 
   return (await response.json()) as VisionAnalyzeResult;
+};
+
+const inferImageExtension = (uri: string) => {
+  if (uri.startsWith("data:image/png")) {
+    return "png";
+  }
+  if (uri.startsWith("data:image/webp")) {
+    return "webp";
+  }
+  const matched = uri.match(/\.([a-zA-Z0-9]+)(?:\?|$)/);
+  return matched?.[1]?.toLowerCase() || "jpg";
 };
 
 export const getApiHealth = async (apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL): Promise<HealthResponse> => {

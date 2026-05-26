@@ -1,0 +1,246 @@
+import { Injectable } from "@nestjs/common";
+import { buildTrendWindow, type DailyCopyResponse, type RecentAdviceRequest, type RecentAdviceResponse, type TrendWindowDays } from "@lalema/shared";
+import { OpenAiCompatibleClient, readLlmApiKey, readLlmBaseUrl } from "./openAiCompatibleClient";
+
+type RawDailyCopy = Partial<DailyCopyResponse>;
+type RawRecentAdvice = Partial<Pick<RecentAdviceResponse, "advice" | "chips" | "title">>;
+
+const validWindowDays = new Set<TrendWindowDays>([7, 14, 30]);
+const disclaimer = "轻量观察，不做诊断；如果持续不舒服，请结合自身情况及时关注。";
+
+@Injectable()
+export class AiService {
+  private dailyCopyCache = new Map<string, DailyCopyResponse>();
+
+  async getDailyCopy(date = new Date()): Promise<DailyCopyResponse> {
+    const dateKey = date.toISOString().slice(0, 10);
+    const cached = this.dailyCopyCache.get(dateKey);
+    if (cached) {
+      return cached;
+    }
+
+    const generated = await this.generateDailyCopy(dateKey);
+    this.dailyCopyCache.set(dateKey, generated);
+    return generated;
+  }
+
+  async getRecentAdvice(request: RecentAdviceRequest): Promise<RecentAdviceResponse> {
+    const windowDays = normalizeWindowDays(request.windowDays);
+    const records = Array.isArray(request.records) ? request.records.slice(0, 90) : [];
+
+    if (!this.shouldUseModel()) {
+      return createFallbackAdvice(records, windowDays);
+    }
+
+    try {
+      const client = this.createClient();
+      const model = process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+      const raw = await client.createJsonCompletion<RawRecentAdvice>(model, [
+        {
+          role: "system",
+          content:
+            "你是排便记录 App 的趋势文案助手。只根据用户记录做轻量观察，不诊断疾病，不制造焦虑。必须只返回 JSON。",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            task: "请基于最近记录生成中文建议。JSON 字段：title、advice、chips。advice 80 字以内，语气温和。",
+            windowDays,
+            records,
+          }),
+        },
+      ]);
+
+      return {
+        generatedAt: new Date().toISOString(),
+        provider: "openai-compatible",
+        model,
+        windowDays,
+        sourceRecordCount: records.length,
+        title: normalizeText(raw.title, "最近建议", 16),
+        advice: normalizeText(raw.advice, createFallbackAdvice(records, windowDays).advice, 120),
+        chips: normalizeChips(raw.chips),
+        disclaimer,
+      };
+    } catch {
+      return createFallbackAdvice(records, windowDays);
+    }
+  }
+
+  private async generateDailyCopy(dateKey: string): Promise<DailyCopyResponse> {
+    if (!this.shouldUseModel()) {
+      return createFallbackDailyCopy(dateKey);
+    }
+
+    try {
+      const client = this.createClient();
+      const model = process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+      const raw = await client.createJsonCompletion<RawDailyCopy>(model, [
+        {
+          role: "system",
+          content:
+            "你是轻量健康记录 App「拉了吗」的中文文案助手。文案要现代、温和、可信，不医疗恐吓，不搞笑过度。必须只返回 JSON。",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            date: dateKey,
+            task:
+              "生成今天的 App 文案。JSON 字段：home{title,subtitle,emptyState,photoAssistHint}, trends{subtitle,lowDataHint,enoughDataHint}, profile{privacyHint,aiHint}。每句 20 字以内。",
+          }),
+        },
+      ]);
+
+      return mergeDailyCopy(dateKey, raw, model);
+    } catch {
+      return createFallbackDailyCopy(dateKey);
+    }
+  }
+
+  private shouldUseModel() {
+    const provider = process.env.AI_TEXT_PROVIDER ?? process.env.LLM_PROVIDER ?? "mock";
+    return (provider === "openai" || provider === "openai-compatible") && Boolean(readLlmApiKey());
+  }
+
+  private createClient() {
+    const apiKey = readLlmApiKey();
+    if (!apiKey) {
+      throw new Error("LLM_API_KEY or OPENAI_API_KEY is required");
+    }
+    return new OpenAiCompatibleClient({
+      apiKey,
+      baseUrl: readLlmBaseUrl(),
+    });
+  }
+}
+
+const normalizeWindowDays = (value: unknown): TrendWindowDays => {
+  const numeric = Number(value);
+  return validWindowDays.has(numeric as TrendWindowDays) ? (numeric as TrendWindowDays) : 7;
+};
+
+const createFallbackDailyCopy = (dateKey: string): DailyCopyResponse => {
+  const variants = [
+    {
+      subtitle: "顺手记一下身体信号",
+      emptyState: "今天还没有记录，轻轻点一下就好。",
+      lowDataHint: "记录还不多，先把变化留住。",
+    },
+    {
+      subtitle: "规律来自每一次小记录",
+      emptyState: "还没有留下今天的记录。",
+      lowDataHint: "再记录几天，规律会更清楚。",
+    },
+    {
+      subtitle: "低压力观察身体变化",
+      emptyState: "今天可以先记一条简单记录。",
+      lowDataHint: "不用着急，连续记录更有参考。",
+    },
+  ];
+  const variant = variants[Math.abs(hash(dateKey)) % variants.length] ?? variants[0]!;
+
+  return {
+    date: dateKey,
+    provider: "mock-ai",
+    model: "daily-copy-v1",
+    home: {
+      title: "今日",
+      subtitle: variant.subtitle,
+      emptyState: variant.emptyState,
+      photoAssistHint: "拍照辅助填写，保存前可修改。",
+    },
+    trends: {
+      subtitle: "最近有没有变化",
+      lowDataHint: variant.lowDataHint,
+      enoughDataHint: "看看类型、颜色和时段有没有变化。",
+    },
+    profile: {
+      privacyHint: "记录默认保存在本机。",
+      aiHint: "AI 只辅助填写，不替代判断。",
+    },
+  };
+};
+
+const mergeDailyCopy = (dateKey: string, raw: RawDailyCopy, model: string): DailyCopyResponse => {
+  const fallback = createFallbackDailyCopy(dateKey);
+  return {
+    date: dateKey,
+    provider: "openai-compatible",
+    model,
+    home: {
+      title: normalizeText(raw.home?.title, fallback.home.title, 12),
+      subtitle: normalizeText(raw.home?.subtitle, fallback.home.subtitle, 24),
+      emptyState: normalizeText(raw.home?.emptyState, fallback.home.emptyState, 28),
+      photoAssistHint: normalizeText(raw.home?.photoAssistHint, fallback.home.photoAssistHint, 28),
+    },
+    trends: {
+      subtitle: normalizeText(raw.trends?.subtitle, fallback.trends.subtitle, 24),
+      lowDataHint: normalizeText(raw.trends?.lowDataHint, fallback.trends.lowDataHint, 32),
+      enoughDataHint: normalizeText(raw.trends?.enoughDataHint, fallback.trends.enoughDataHint, 32),
+    },
+    profile: {
+      privacyHint: normalizeText(raw.profile?.privacyHint, fallback.profile.privacyHint, 28),
+      aiHint: normalizeText(raw.profile?.aiHint, fallback.profile.aiHint, 28),
+    },
+  };
+};
+
+const createFallbackAdvice = (records: RecentAdviceRequest["records"], windowDays: TrendWindowDays): RecentAdviceResponse => {
+  const trends = buildTrendWindow(
+    records.map((record, index) => ({
+      ...record,
+      id: `advice_${index}`,
+      userId: "guest",
+      inputType: "manual",
+      confidence: 1,
+      aiExplanation: "",
+      userEdited: true,
+      photoLocalUri: null,
+      photoRemoteKey: null,
+      photoRetention: "no_upload",
+      notes: "",
+      deviceId: "guest-device",
+      syncStatus: "pending",
+      lastSyncedAt: null,
+      createdAt: record.recordedAt,
+      updatedAt: record.recordedAt,
+      deletedAt: null,
+    })),
+    windowDays,
+  );
+
+  const advice =
+    records.length < 5
+      ? "记录还不多，先继续顺手记录几天。等数据多一点后，类型、颜色和时间变化会更容易看出来。"
+      : `${trends.summary} 可以重点留意饮水、作息和饮食变化是否经常一起出现。`;
+
+  return {
+    generatedAt: new Date().toISOString(),
+    provider: "mock-ai",
+    model: "recent-advice-v1",
+    windowDays,
+    sourceRecordCount: records.length,
+    title: records.length < 5 ? "先继续记录" : "最近观察",
+    advice,
+    chips: records.length < 5 ? ["继续记录", "不用焦虑"] : ["饮水", "作息", "饮食"],
+    disclaimer,
+  };
+};
+
+const normalizeText = (value: unknown, fallback: string, maxLength: number) => {
+  if (typeof value !== "string" || !value.trim()) {
+    return fallback;
+  }
+  return value.trim().slice(0, maxLength);
+};
+
+const normalizeChips = (value: unknown) => {
+  if (!Array.isArray(value)) {
+    return ["饮水", "作息"];
+  }
+  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim().slice(0, 8)).slice(0, 4);
+};
+
+const hash = (value: string) => {
+  return value.split("").reduce((result, char) => result + char.charCodeAt(0), 0);
+};
