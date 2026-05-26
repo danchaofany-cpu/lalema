@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Modal, StyleSheet, Text, View } from "react-native";
+import { ModalBackdrop } from "./ModalBackdrop";
 import { colors, radii, spacing } from "../theme";
 
 type AiScanningSheetProps = {
@@ -41,6 +42,7 @@ export function AiScanningSheet({ visible }: AiScanningSheetProps) {
   return (
     <Modal animationType="fade" transparent visible={visible}>
       <View style={styles.overlay}>
+        <ModalBackdrop dimOpacity={0.24} intensity={20} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <Text style={styles.title}>AI 分析中...</Text>
@@ -56,7 +58,6 @@ export function AiScanningSheet({ visible }: AiScanningSheetProps) {
 
 const styles = StyleSheet.create({
   overlay: {
-    backgroundColor: "rgba(0,0,0,0.4)",
     flex: 1,
     justifyContent: "flex-end",
   },

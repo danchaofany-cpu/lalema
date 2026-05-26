@@ -2,6 +2,7 @@ import { buildTrendWindow, type BristolType, type TrendWindowDays } from "@lalem
 import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ModalBackdrop } from "../src/components/ModalBackdrop";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
@@ -222,7 +223,7 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
 function TrendRangeSheet({ onClose, onSelect, selectedRange, visible }: { onClose: () => void; onSelect: (range: TrendWindowDays) => void; selectedRange: TrendWindowDays; visible: boolean }) {
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-      <Pressable onPress={onClose} style={styles.calendarBackdrop} />
+      <ModalBackdrop dimOpacity={0.2} intensity={16} onPress={onClose} />
       <View style={styles.calendarSheet}>
         <View style={styles.calendarHandle} />
         <Text style={styles.calendarTitle}>统计范围</Text>
@@ -576,10 +577,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     marginTop: spacing.xs,
-  },
-  calendarBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(37,40,43,0.18)",
   },
   calendarSheet: {
     backgroundColor: colors.surfacePure,

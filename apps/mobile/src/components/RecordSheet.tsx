@@ -4,6 +4,7 @@ import { Check } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { ModalBackdrop } from "./ModalBackdrop";
 import { useRecordsStore } from "../store/recordsStore";
 import { colors, radii, spacing } from "../theme";
 
@@ -97,7 +98,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
 
   return (
     <Modal animationType="slide" transparent visible={visible}>
-      <Pressable onPress={onClose} style={styles.overlay} />
+      <ModalBackdrop onPress={onClose} />
       <View style={styles.sheet}>
         <View style={styles.handle} />
         {aiPrefill ? (
@@ -243,14 +244,6 @@ function StoolShape({ color, selected, type }: { color: string; selected: boolea
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    backgroundColor: "transparent",
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
-  },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: 32,

@@ -4,6 +4,7 @@ import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
+import { ModalBackdrop } from "../src/components/ModalBackdrop";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
 import { Card } from "../src/components/ui";
@@ -222,7 +223,7 @@ function ActionCard({ Icon, description, onPress, title, tone }: { Icon: typeof 
 function PhotoAssistSheet({ error, onClose, onPickCamera, onPickLibrary, visible }: { error: string; onClose: () => void; onPickCamera: () => void; onPickLibrary: () => void; visible: boolean }) {
   return (
     <Modal animationType="slide" transparent visible={visible}>
-      <Pressable onPress={onClose} style={styles.photoOverlay} />
+      <ModalBackdrop dimOpacity={0.2} onPress={onClose} />
       <View style={styles.photoSheet}>
         <View style={styles.photoSheetHeader}>
           <View>
@@ -411,14 +412,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     textAlign: "center",
-  },
-  photoOverlay: {
-    backgroundColor: "transparent",
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
   },
   photoSheet: {
     backgroundColor: colors.background,
