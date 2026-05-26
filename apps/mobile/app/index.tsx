@@ -111,13 +111,12 @@ export default function HomeScreen() {
     setDepth(running || recordSheetVisible || scannerVisible);
   };
 
-  const scale = depth.interpolate({ inputRange: [0, 1], outputRange: [1, 0.92] });
-  const translateY = depth.interpolate({ inputRange: [0, 1], outputRange: [0, -10] });
-  const opacity = depth.interpolate({ inputRange: [0, 1], outputRange: [1, 0.82] });
+  const scale = depth.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] });
+  const translateY = depth.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
 
   return (
     <>
-      <Animated.View style={[styles.depthWrapper, { opacity, transform: [{ scale }, { translateY }] }]}>
+      <Animated.View style={[styles.depthWrapper, { transform: [{ scale }, { translateY }] }]}>
         <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <View>
@@ -414,7 +413,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   photoOverlay: {
-    backgroundColor: "rgba(245,246,243,0.78)",
+    backgroundColor: "transparent",
     bottom: 0,
     left: 0,
     position: "absolute",

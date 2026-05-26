@@ -244,7 +244,7 @@ function StoolShape({ color, selected, type }: { color: string; selected: boolea
 
 const styles = StyleSheet.create({
   overlay: {
-    backgroundColor: "rgba(245,246,243,0.78)",
+    backgroundColor: "transparent",
     bottom: 0,
     left: 0,
     position: "absolute",
