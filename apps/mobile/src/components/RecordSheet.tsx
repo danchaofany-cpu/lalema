@@ -179,7 +179,7 @@ function BristolOption({ onSelect, selected, type }: { onSelect: () => void; sel
       damping: selected ? 8 : 12,
       mass: 0.75,
       stiffness: 180,
-      toValue: selected ? 1.08 : 1,
+      toValue: selected ? 1.02 : 1,
       useNativeDriver: true,
     }).start();
   }, [scale, selected]);
@@ -198,8 +198,8 @@ function BristolOption({ onSelect, selected, type }: { onSelect: () => void; sel
   };
 
   return (
-    <Animated.View style={[styles.bristolOptionWrap, { transform: [{ scale }, { translateY: selected ? -2 : 0 }] }]}>
-      <Pressable onPressIn={pressIn} onPressOut={pressOut} style={[styles.bristolItem, selected && { backgroundColor: meta.bg, borderColor: meta.color, shadowColor: meta.color }]}>
+    <Animated.View style={[styles.bristolOptionWrap, { transform: [{ scale }] }]}>
+      <Pressable onPressIn={pressIn} onPressOut={pressOut} style={[styles.bristolItem, selected && { borderColor: meta.color }]}>
         <StoolShape color={meta.color} type={type} selected={selected} />
         <Text style={[styles.bristolText, selected && { color: meta.color }]}>{type} {meta.label}</Text>
       </Pressable>
@@ -300,6 +300,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
     justifyContent: "center",
+    overflow: "visible",
     paddingVertical: 4,
   },
   bristolOptionWrap: {
@@ -314,6 +315,7 @@ const styles = StyleSheet.create({
     gap: 4,
     height: 56,
     justifyContent: "center",
+    overflow: "hidden",
     width: "100%",
   },
   bristolText: {
