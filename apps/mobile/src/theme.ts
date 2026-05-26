@@ -1,16 +1,21 @@
 export const colors = {
-  background: "#F7F3EC",
-  surface: "#FFFCF7",
+  background: "#F5F6F3",
+  surface: "#FFFFFF",
   surfacePure: "#FFFFFF",
-  surfaceSoft: "#F9F5EF",
-  text: "#25282B",
-  muted: "#858B92",
-  subtle: "#B1B5BA",
-  navInactive: "#737983",
-  border: "#EEEAE4",
-  primary: "#43B455",
-  primaryDark: "#2C8F3B",
-  primaryMuted: "#EAF7E5",
+  surfaceSoft: "#F9F9F8",
+  text: "#333333",
+  muted: "#8E8E93",
+  subtle: "#C7C7CC",
+  navInactive: "#8E8E93",
+  border: "#F0F0F2",
+  primary: "#89B59A",
+  primaryDark: "#5E9674",
+  primaryMuted: "#E3EFE8",
+  manual: "#F6EBD5",
+  ai: "#E3EFE8",
+  timerZen: "#2A3B32",
+  timerZenText: "#FDFDFD",
+  timerZenAccent: "#E8C396",
   blue: "#4C91E8",
   blueMuted: "#EAF3FF",
   yellow: "#F4C34D",
@@ -33,7 +38,15 @@ export const spacing = {
 
 export const radii = {
   sm: 12,
-  md: 18,
+  md: 20,
   card: 24,
   pill: 999,
+};
+
+export const motion = {
+  spring: {
+    damping: 11,
+    mass: 0.8,
+    stiffness: 180,
+  },
 };

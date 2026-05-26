@@ -10,7 +10,9 @@ const tabIcon =
   ({ color, focused }: { color: string; focused: boolean }) => (
     <View style={styles.iconWrap}>
       <View style={[styles.activeLine, focused && styles.activeLineVisible]} />
-      <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.45 : 2.1} />
+      <View style={styles.iconLayer}>
+        <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.45 : 2.1} />
+      </View>
     </View>
   );
 
@@ -68,45 +70,54 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   tabBar: {
-    backgroundColor: colors.surfacePure,
-    borderColor: colors.border,
-    borderRadius: 28,
-    borderTopColor: colors.border,
+    backgroundColor: "rgba(255,255,255,0.88)",
+    borderColor: "rgba(255,255,255,0.55)",
+    borderRadius: 30,
+    borderTopColor: "rgba(255,255,255,0.55)",
     borderWidth: StyleSheet.hairlineWidth,
-    height: 70,
-    left: 18,
-    paddingBottom: 7,
-    paddingTop: 5,
+    height: 66,
+    left: 64,
+    paddingBottom: 6,
+    paddingHorizontal: 8,
+    paddingTop: 7,
     position: "absolute",
-    right: 18,
+    right: 64,
     shadowColor: colors.shadow,
     shadowOffset: { height: 8, width: 0 },
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
   },
   tabItem: {
-    borderRadius: radii.pill,
+    borderRadius: 22,
   },
   tabLabel: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "600",
     letterSpacing: 0,
-    marginTop: -1,
+    marginTop: 0,
   },
   iconWrap: {
     alignItems: "center",
-    height: 28,
+    borderRadius: 22,
+    height: 34,
     justifyContent: "center",
-    width: 42,
+    position: "relative",
+    width: 58,
+  },
+  iconLayer: {
+    zIndex: 2,
   },
   activeLine: {
-    backgroundColor: "transparent",
+    backgroundColor: colors.background,
     borderRadius: radii.pill,
-    height: 2,
-    marginBottom: 4,
-    width: 18,
+    bottom: 0,
+    height: 30,
+    opacity: 0,
+    position: "absolute",
+    width: 58,
+    zIndex: 1,
   },
   activeLineVisible: {
-    backgroundColor: colors.primary,
+    opacity: 1,
   },
 });
