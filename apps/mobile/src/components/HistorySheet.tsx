@@ -1,9 +1,10 @@
 import type { BowelRecord, BristolType } from "@lalema/shared";
 import { ChevronLeft, ChevronRight, Clock3, Edit3 } from "lucide-react-native";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors, radii, spacing } from "../theme";
-import { ModalBackdrop } from "./ModalBackdrop";
+import { BottomSheetModal } from "./BottomSheetModal";
 
 type HistorySheetProps = {
   records: BowelRecord[];
@@ -45,19 +46,35 @@ const bristolStyle: Record<BristolType, { bg: string; color: string; label: stri
 export function HistorySheet({ onClose, onEditRecord, onSelectRecord, records, selectedRecordId, visible }: HistorySheetProps) {
   const selectedRecord = records.find((record) => record.id === selectedRecordId) ?? null;
   const showDetail = Boolean(selectedRecord);
+  const contentProgress = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    contentProgress.setValue(0);
+    Animated.timing(contentProgress, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      toValue: 1,
+      useNativeDriver: true,
+    }).start();
+  }, [contentProgress, selectedRecordId, visible]);
+
+  const contentTranslateY = contentProgress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
-      <ModalBackdrop dimOpacity={0.2} onPress={onClose} />
-      <View style={styles.sheet}>
+    <BottomSheetModal dimOpacity={0.2} onClose={onClose} sheetStyle={styles.sheet} visible={visible}>
         <View style={styles.handle} />
-        {showDetail && selectedRecord ? (
-          <RecordDetail record={selectedRecord} onBack={() => onSelectRecord(null)} onClose={onClose} onEdit={onEditRecord} />
-        ) : (
-          <HistoryList records={records} onClose={onClose} onSelectRecord={onSelectRecord} />
-        )}
-      </View>
-    </Modal>
+        <Animated.View style={[styles.sheetContent, { opacity: contentProgress, transform: [{ translateY: contentTranslateY }] }]}>
+          {showDetail && selectedRecord ? (
+            <RecordDetail record={selectedRecord} onBack={() => onSelectRecord(null)} onClose={onClose} onEdit={onEditRecord} />
+          ) : (
+            <HistoryList records={records} onClose={onClose} onSelectRecord={onSelectRecord} />
+          )}
+        </Animated.View>
+    </BottomSheetModal>
   );
 }
 
@@ -289,6 +306,9 @@ const styles = StyleSheet.create({
     height: 4,
     marginBottom: spacing.lg,
     width: 40,
+  },
+  sheetContent: {
+    flexShrink: 1,
   },
   headerRow: {
     alignItems: "center",

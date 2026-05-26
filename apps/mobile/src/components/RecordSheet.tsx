@@ -2,9 +2,9 @@ import type { BristolType, HabitTag, StoolTendency } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { Check } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
-import { ModalBackdrop } from "./ModalBackdrop";
+import { BottomSheetModal } from "./BottomSheetModal";
 import { useRecordsStore } from "../store/recordsStore";
 import { colors, radii, spacing } from "../theme";
 
@@ -97,9 +97,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
   };
 
   return (
-    <Modal animationType="slide" transparent visible={visible}>
-      <ModalBackdrop onPress={onClose} />
-      <View style={styles.sheet}>
+    <BottomSheetModal onClose={onClose} sheetStyle={styles.sheet} visible={visible}>
         <View style={styles.handle} />
         {aiPrefill ? (
           <View style={styles.aiBanner}>
@@ -173,8 +171,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
             <Text style={styles.saveText}>保存记录</Text>
           </Pressable>
         </ScrollView>
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 

@@ -2,10 +2,10 @@ import { type Href, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useMemo, useRef, useState } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
+import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
-import { ModalBackdrop } from "../src/components/ModalBackdrop";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
 import { Card } from "../src/components/ui";
@@ -250,9 +250,7 @@ function ActionCard({ Icon, description, onPress, title, tone }: { Icon: typeof 
 
 function PhotoAssistSheet({ error, onClose, onPickCamera, onPickLibrary, visible }: { error: string; onClose: () => void; onPickCamera: () => void; onPickLibrary: () => void; visible: boolean }) {
   return (
-    <Modal animationType="slide" transparent visible={visible}>
-      <ModalBackdrop dimOpacity={0.2} onPress={onClose} />
-      <View style={styles.photoSheet}>
+    <BottomSheetModal dimOpacity={0.2} onClose={onClose} sheetStyle={styles.photoSheet} visible={visible}>
         <View style={styles.photoSheetHeader}>
           <View>
             <Text style={styles.photoSheetTitle}>拍照辅助</Text>
@@ -275,8 +273,7 @@ function PhotoAssistSheet({ error, onClose, onPickCamera, onPickLibrary, visible
           </Pressable>
         </View>
         {error ? <Text style={styles.photoError}>{error}</Text> : <Text style={styles.photoPrivacy}>照片仅用于辅助填写，保存前你可以继续调整所有字段。</Text>}
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 

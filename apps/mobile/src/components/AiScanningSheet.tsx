@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Animated, Easing, Modal, StyleSheet, Text, View } from "react-native";
-import { ModalBackdrop } from "./ModalBackdrop";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { BottomSheetModal } from "./BottomSheetModal";
 import { colors, radii, spacing } from "../theme";
 
 type AiScanningSheetProps = {
@@ -40,27 +40,18 @@ export function AiScanningSheet({ visible }: AiScanningSheetProps) {
   const translateY = scan.interpolate({ inputRange: [0, 1], outputRange: [0, 177] });
 
   return (
-    <Modal animationType="fade" transparent visible={visible}>
-      <View style={styles.overlay}>
-        <ModalBackdrop dimOpacity={0.24} intensity={20} />
-        <View style={styles.sheet}>
+    <BottomSheetModal dimOpacity={0.24} intensity={20} sheetStyle={styles.sheet} visible={visible}>
           <View style={styles.handle} />
           <Text style={styles.title}>AI 分析中...</Text>
           <View style={styles.scanner}>
             <Animated.View style={[styles.scanLine, { transform: [{ translateY }] }]} />
             <Text style={styles.scannerText}>正在提取图像特征，请稍候</Text>
           </View>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: 32,

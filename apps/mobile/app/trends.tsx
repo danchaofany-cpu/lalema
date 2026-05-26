@@ -1,8 +1,8 @@
 import { buildTrendWindow, type BristolType, type TrendWindowDays } from "@lalema/shared";
 import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { ModalBackdrop } from "../src/components/ModalBackdrop";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
@@ -222,9 +222,7 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
 
 function TrendRangeSheet({ onClose, onSelect, selectedRange, visible }: { onClose: () => void; onSelect: (range: TrendWindowDays) => void; selectedRange: TrendWindowDays; visible: boolean }) {
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-      <ModalBackdrop dimOpacity={0.2} intensity={16} onPress={onClose} />
-      <View style={styles.calendarSheet}>
+    <BottomSheetModal dimOpacity={0.2} intensity={16} onClose={onClose} sheetStyle={styles.calendarSheet} visible={visible}>
         <View style={styles.calendarHandle} />
         <Text style={styles.calendarTitle}>统计范围</Text>
         <Text style={styles.calendarDesc}>当前统计截止到今天。选择一个时间范围，趋势页会同步刷新。</Text>
@@ -238,8 +236,7 @@ function TrendRangeSheet({ onClose, onSelect, selectedRange, visible }: { onClos
             );
           })}
         </View>
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
