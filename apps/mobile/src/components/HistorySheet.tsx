@@ -1,6 +1,7 @@
-import type { BowelRecord } from "@lalema/shared";
-import { ChevronLeft, ChevronRight, Clock3, Edit3, Smile } from "lucide-react-native";
+import type { BowelRecord, BristolType } from "@lalema/shared";
+import { ChevronLeft, ChevronRight, Clock3, Edit3 } from "lucide-react-native";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors, radii, spacing } from "../theme";
 import { ModalBackdrop } from "./ModalBackdrop";
 
@@ -29,6 +30,16 @@ const colorForRecord = (record: BowelRecord) => {
   if (record.color.includes("红")) return "#C44D4D";
   if (record.color.includes("黑") || record.color.includes("深")) return "#4A4A4A";
   return "#A67C52";
+};
+
+const bristolStyle: Record<BristolType, { bg: string; color: string; label: string }> = {
+  1: { bg: "#F9F7F3", color: "#C2A878", label: "偏干结" },
+  2: { bg: "#F7F5F0", color: "#B8A175", label: "块状" },
+  3: { bg: "#F2F7F0", color: "#98B58B", label: "正常" },
+  4: { bg: "#EBF3EE", color: "#89B59A", label: "理想" },
+  5: { bg: "#FCF8F2", color: "#E8C396", label: "略松散" },
+  6: { bg: "#FDF5EF", color: "#DEAA7D", label: "糊状" },
+  7: { bg: "#FBF1EA", color: "#D18E66", label: "水状" },
 };
 
 export function HistorySheet({ onClose, onEditRecord, onSelectRecord, records, selectedRecordId, visible }: HistorySheetProps) {
@@ -101,6 +112,8 @@ function HistoryList({ onClose, onSelectRecord, records }: { records: BowelRecor
 }
 
 function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void; onClose: () => void; onEdit?: (record: BowelRecord) => void; record: BowelRecord }) {
+  const typeStyle = bristolStyle[record.bristolType];
+
   return (
     <>
       <View style={styles.detailHeader}>
@@ -116,8 +129,8 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
 
       <ScrollView contentContainerStyle={styles.detailContent} showsVerticalScrollIndicator={false}>
         <View style={styles.detailHero}>
-          <View style={[styles.detailTypeIcon, { backgroundColor: colorForRecord(record) }]}>
-            <Smile color={colors.surfacePure} size={28} strokeWidth={2.4} />
+          <View style={[styles.detailTypeIcon, { backgroundColor: typeStyle.bg, borderColor: typeStyle.color }]}>
+            <BristolShape bgColor={typeStyle.bg} color={typeStyle.color} type={record.bristolType} />
           </View>
           <Text style={styles.detailTypeText}>类型 {record.bristolType} · {record.shape}</Text>
           <Text style={styles.detailMeta}>{formatDateTime(record.recordedAt)} 记录</Text>
@@ -180,6 +193,70 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
         ) : null}
       </View>
     </>
+  );
+}
+
+function BristolShape({ bgColor, color, type }: { bgColor: string; color: string; type: BristolType }) {
+  if (type === 1) {
+    return (
+      <Svg height={56} viewBox="0 0 40 40" width={56}>
+        <Circle cx={13} cy={18} fill={color} r={5.2} />
+        <Circle cx={26} cy={14} fill={color} r={6.2} />
+        <Circle cx={22} cy={27} fill={color} r={5.8} />
+      </Svg>
+    );
+  }
+
+  if (type === 2) {
+    return (
+      <Svg height={56} viewBox="0 0 40 40" width={56}>
+        <Path d="M7 20c0-4.7 3.8-8.2 8.5-8.2h9c4.7 0 8.5 3.5 8.5 8.2s-3.8 8.2-8.5 8.2h-9C10.8 28.2 7 24.7 7 20z" fill={color} />
+        <Circle cx={15.5} cy={17.8} fill={bgColor} opacity={0.82} r={2.2} />
+        <Circle cx={22} cy={23.4} fill={bgColor} opacity={0.76} r={2} />
+        <Circle cx={26} cy={17.7} fill={bgColor} opacity={0.78} r={2.4} />
+      </Svg>
+    );
+  }
+
+  if (type === 3) {
+    return (
+      <Svg height={56} viewBox="0 0 40 40" width={56}>
+        <Rect fill={color} height={14} rx={7} width={26} x={7} y={13} />
+        <Path d="M15 15.5v4.5M24.5 15.5v3.8M20 27v-4.5" fill="none" opacity={0.82} stroke={bgColor} strokeLinecap="round" strokeWidth={2.2} />
+      </Svg>
+    );
+  }
+
+  if (type === 4) {
+    return (
+      <Svg height={56} viewBox="0 0 40 40" width={56}>
+        <Rect fill={color} height={11} rx={5.5} width={30} x={5} y={14.5} />
+      </Svg>
+    );
+  }
+
+  if (type === 5) {
+    return (
+      <Svg height={56} viewBox="0 0 40 40" width={56}>
+        <Circle cx={14} cy={21} fill={color} r={6} />
+        <Circle cx={25} cy={18} fill={color} r={7} />
+      </Svg>
+    );
+  }
+
+  if (type === 6) {
+    return (
+      <Svg height={56} viewBox="0 0 40 40" width={56}>
+        <Path d="M20 10.5c-4.6 0-7.8 2.8-9 6.5-3.5.1-5.8 2.3-5.8 5.6s2.8 5 6.1 5h17.3c3.3 0 6.1-1.8 6.1-5 0-3.4-2.4-5.6-5.8-5.6-.2-3.8-3.9-6.5-8.9-6.5z" fill={color} />
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg height={56} viewBox="0 0 40 40" width={56}>
+      <Path d="M20 28.5c-8 0-14-2.8-14-6.2 0-3.5 6-6.2 14-6.2s14 2.7 14 6.2c0 3.4-6 6.2-14 6.2z" fill={color} />
+      <Path d="M13.5 13.2c2.5-2.3 4.9.2 6.6-1.1 2-1.5 3.9-2.4 6.8.2" fill="none" opacity={0.5} stroke={color} strokeLinecap="round" strokeWidth={2.2} />
+    </Svg>
   );
 }
 
@@ -371,11 +448,12 @@ const styles = StyleSheet.create({
   },
   detailTypeIcon: {
     alignItems: "center",
-    borderRadius: 34,
-    height: 68,
+    borderRadius: 38,
+    borderWidth: 1.5,
+    height: 76,
     justifyContent: "center",
     marginBottom: spacing.md,
-    width: 68,
+    width: 76,
   },
   detailTypeText: {
     color: colors.text,
