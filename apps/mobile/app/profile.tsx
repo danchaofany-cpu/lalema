@@ -311,12 +311,14 @@ function ProfileEditorDialog({
   visible: boolean;
 }) {
   const [avatarUri, setAvatarUri] = useState<string | null>(profile.avatarUri);
+  const [candidateAvatarUri, setCandidateAvatarUri] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (visible) {
       setAvatarUri(profile.avatarUri);
+      setCandidateAvatarUri(null);
       setDisplayName(profile.displayName);
       setError("");
     }
@@ -342,7 +344,7 @@ function ProfileEditorDialog({
       if (!result.canceled) {
         const uri = result.assets[0]?.uri;
         if (uri) {
-          setAvatarUri(await persistAvatarToAppStorage(uri));
+          setCandidateAvatarUri(await persistAvatarToAppStorage(uri));
         }
       }
     } catch {
@@ -356,56 +358,81 @@ function ProfileEditorDialog({
         <View style={styles.profileDialogBox}>
           <View style={styles.profileDialogHeader}>
             <View>
-              <Text style={styles.dialogTitleLeft}>编辑个人资料</Text>
-              <Text style={styles.dialogSub}>只保存在本机，可随时修改</Text>
+              <Text style={styles.dialogTitleLeft}>{candidateAvatarUri ? "确认头像" : "编辑个人资料"}</Text>
+              <Text style={styles.dialogSub}>{candidateAvatarUri ? "确认后会回到资料编辑页" : "只保存在本机，可随时修改"}</Text>
             </View>
             <Pressable hitSlop={8} onPress={onClose} style={styles.dialogCloseButton}>
               <X color={colors.muted} size={18} strokeWidth={2.4} />
             </Pressable>
           </View>
 
-          <View style={styles.avatarPreviewRow}>
-            <Pressable onPress={chooseAvatar} style={styles.avatarLarge}>
-              {avatarUri ? <Image source={{ uri: avatarUri }} style={styles.avatarLargeImage} /> : <UserRound color={colors.surfacePure} size={36} strokeWidth={2.2} />}
-              <View style={styles.avatarCameraBadge}>
-                <Camera color={colors.surfacePure} size={14} strokeWidth={2.4} />
+          {candidateAvatarUri ? (
+            <>
+              <View style={styles.avatarConfirmArea}>
+                <Image source={{ uri: candidateAvatarUri }} style={styles.avatarConfirmImage} />
               </View>
-            </Pressable>
-            <View style={styles.avatarPreviewCopy}>
-              <Text style={styles.previewName}>{displayName.trim() || defaultProfile.displayName}</Text>
-              <Text style={styles.previewDesc}>点击头像从相册选择照片</Text>
-            </View>
-          </View>
+              <Text style={styles.avatarConfirmHint}>请确认头像在圆形区域内显示自然</Text>
+              <View style={styles.dialogButtons}>
+                <Pressable onPress={chooseAvatar} style={styles.cancelButton}>
+                  <Text style={styles.cancelText}>重新选择</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setAvatarUri(candidateAvatarUri);
+                    setCandidateAvatarUri(null);
+                  }}
+                  style={styles.saveProfileButton}
+                >
+                  <Text style={styles.saveProfileText}>确定使用</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.avatarPreviewRow}>
+                <Pressable onPress={chooseAvatar} style={styles.avatarLarge}>
+                  {avatarUri ? <Image source={{ uri: avatarUri }} style={styles.avatarLargeImage} /> : <UserRound color={colors.surfacePure} size={36} strokeWidth={2.2} />}
+                  <View style={styles.avatarCameraBadge}>
+                    <Camera color={colors.surfacePure} size={14} strokeWidth={2.4} />
+                  </View>
+                </Pressable>
+                <View style={styles.avatarPreviewCopy}>
+                  <Text style={styles.previewName}>{displayName.trim() || defaultProfile.displayName}</Text>
+                  <Text style={styles.previewDesc}>点击头像从相册选择照片</Text>
+                </View>
+              </View>
 
-          <Text style={styles.inputLabel}>昵称</Text>
-          <TextInput
-            maxLength={16}
-            onChangeText={setDisplayName}
-            placeholder="输入一个昵称"
-            placeholderTextColor={colors.subtle}
-            style={styles.profileInput}
-            value={displayName}
-          />
+              <Text style={styles.inputLabel}>昵称</Text>
+              <TextInput
+                maxLength={16}
+                onChangeText={setDisplayName}
+                placeholder="输入一个昵称"
+                placeholderTextColor={colors.subtle}
+                style={styles.profileInput}
+                value={displayName}
+              />
 
-          <Pressable onPress={chooseAvatar} style={styles.avatarPickButton}>
-            <Camera color={colors.primaryDark} size={18} strokeWidth={2.4} />
-            <Text style={styles.avatarPickText}>{avatarUri ? "重新选择头像" : "从相册选择头像"}</Text>
-          </Pressable>
-          {avatarUri ? (
-            <Pressable onPress={() => setAvatarUri(null)} style={styles.avatarRemoveButton}>
-              <Text style={styles.avatarRemoveText}>移除当前头像</Text>
-            </Pressable>
-          ) : null}
-          {error ? <Text style={styles.profileErrorText}>{error}</Text> : null}
+              <Pressable onPress={chooseAvatar} style={styles.avatarPickButton}>
+                <Camera color={colors.primaryDark} size={18} strokeWidth={2.4} />
+                <Text style={styles.avatarPickText}>{avatarUri ? "重新选择头像" : "从相册选择头像"}</Text>
+              </Pressable>
+              {avatarUri ? (
+                <Pressable onPress={() => setAvatarUri(null)} style={styles.avatarRemoveButton}>
+                  <Text style={styles.avatarRemoveText}>移除当前头像</Text>
+                </Pressable>
+              ) : null}
+              {error ? <Text style={styles.profileErrorText}>{error}</Text> : null}
 
-          <View style={styles.dialogButtons}>
-            <Pressable onPress={onClose} style={styles.cancelButton}>
-              <Text style={styles.cancelText}>取消</Text>
-            </Pressable>
-            <Pressable onPress={() => onSave({ avatarUri, displayName })} style={styles.saveProfileButton}>
-              <Text style={styles.saveProfileText}>保存</Text>
-            </Pressable>
-          </View>
+              <View style={styles.dialogButtons}>
+                <Pressable onPress={onClose} style={styles.cancelButton}>
+                  <Text style={styles.cancelText}>取消</Text>
+                </Pressable>
+                <Pressable onPress={() => onSave({ avatarUri, displayName })} style={styles.saveProfileButton}>
+                  <Text style={styles.saveProfileText}>保存资料</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
       </View>
     </Modal>
@@ -834,6 +861,30 @@ const styles = StyleSheet.create({
   avatarLargeImage: {
     height: "100%",
     width: "100%",
+  },
+  avatarConfirmArea: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderRadius: 82,
+    borderWidth: StyleSheet.hairlineWidth,
+    height: 164,
+    justifyContent: "center",
+    marginBottom: spacing.md,
+    overflow: "hidden",
+    width: 164,
+  },
+  avatarConfirmImage: {
+    height: "100%",
+    width: "100%",
+  },
+  avatarConfirmHint: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: spacing.xl,
+    textAlign: "center",
   },
   avatarCameraBadge: {
     alignItems: "center",
