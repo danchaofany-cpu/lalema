@@ -73,14 +73,18 @@ AI provider 默认使用 mock，方便本地开发：
 VISION_PROVIDER=mock npm run api
 ```
 
-如需接真实大模型，把 Key 放在后端环境变量里，移动端只配置 API 地址：
+如需接真实大模型，把 Key 放在后端环境变量里，移动端只配置 API 地址。文字模型和视觉模型可以分开：
 
 ```bash
-VISION_PROVIDER=openai-compatible \
+VISION_PROVIDER=doubao \
+VISION_LLM_API_KEY=volcengine-ark-key \
+VISION_LLM_BASE_URL=https://ark.cn-beijing.volces.com/api/v3 \
+VISION_LLM_MODEL=doubao-seed-1-6-vision-250815 \
+VISION_LLM_JSON_MODE=false \
 AI_TEXT_PROVIDER=openai-compatible \
-LLM_API_KEY=sk-... \
-LLM_VISION_MODEL=gpt-4o-mini \
-LLM_TEXT_MODEL=gpt-4o-mini \
+TEXT_LLM_API_KEY=deepseek-key \
+TEXT_LLM_BASE_URL=https://api.deepseek.com \
+TEXT_LLM_MODEL=deepseek-chat \
 npm run api
 ```
 

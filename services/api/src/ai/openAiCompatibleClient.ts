@@ -32,6 +32,7 @@ type ChatCompletionResponse = {
 export type OpenAiCompatibleClientOptions = {
   apiKey: string;
   baseUrl?: string;
+  jsonMode?: boolean;
 };
 
 export class OpenAiCompatibleClient {
@@ -46,18 +47,23 @@ export class OpenAiCompatibleClient {
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      const body: Record<string, unknown> = {
+        model,
+        messages,
+        temperature: 0.25,
+      };
+
+      if (this.options.jsonMode !== false) {
+        body.response_format = { type: "json_object" };
+      }
+
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${this.options.apiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          model,
-          messages,
-          response_format: { type: "json_object" },
-          temperature: 0.25,
-        }),
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
 

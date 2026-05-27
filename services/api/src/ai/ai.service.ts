@@ -34,7 +34,7 @@ export class AiService {
 
     try {
       const client = this.createClient();
-      const model = process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+      const model = readTextModel();
       const raw = await client.createJsonCompletion<RawRecentAdvice>(model, [
         {
           role: "system",
@@ -74,7 +74,7 @@ export class AiService {
 
     try {
       const client = this.createClient();
-      const model = process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+      const model = readTextModel();
       const raw = await client.createJsonCompletion<RawDailyCopy>(model, [
         {
           role: "system",
@@ -98,21 +98,36 @@ export class AiService {
   }
 
   private shouldUseModel() {
-    const provider = process.env.AI_TEXT_PROVIDER ?? process.env.LLM_PROVIDER ?? "mock";
-    return (provider === "openai" || provider === "openai-compatible") && Boolean(readLlmApiKey());
+    const provider = process.env.AI_TEXT_PROVIDER ?? process.env.TEXT_LLM_PROVIDER ?? process.env.LLM_PROVIDER ?? "mock";
+    return (provider === "openai" || provider === "openai-compatible" || provider === "deepseek") && Boolean(readTextApiKey());
   }
 
   private createClient() {
-    const apiKey = readLlmApiKey();
+    const apiKey = readTextApiKey();
     if (!apiKey) {
-      throw new Error("LLM_API_KEY or OPENAI_API_KEY is required");
+      throw new Error("TEXT_LLM_API_KEY, DEEPSEEK_API_KEY, LLM_API_KEY, or OPENAI_API_KEY is required");
     }
     return new OpenAiCompatibleClient({
       apiKey,
-      baseUrl: readLlmBaseUrl(),
+      baseUrl: readTextBaseUrl(),
+      jsonMode: readTextJsonMode(),
     });
   }
 }
+
+const readTextApiKey = () => process.env.TEXT_LLM_API_KEY ?? process.env.DEEPSEEK_API_KEY ?? readLlmApiKey();
+
+const readTextBaseUrl = () => process.env.TEXT_LLM_BASE_URL ?? process.env.DEEPSEEK_BASE_URL ?? readLlmBaseUrl();
+
+const readTextModel = () => process.env.TEXT_LLM_MODEL ?? process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+
+const readTextJsonMode = () => {
+  const value = process.env.TEXT_LLM_JSON_MODE ?? process.env.LLM_JSON_MODE;
+  if (!value) {
+    return undefined;
+  }
+  return value !== "false";
+};
 
 const normalizeWindowDays = (value: unknown): TrendWindowDays => {
   const numeric = Number(value);

@@ -19,13 +19,22 @@ describe("createVisionProvider", () => {
   it("creates OpenAI-compatible provider when configured with a server key", () => {
     expect(
       createVisionProvider({
-        LLM_API_KEY: "server-key",
+        VISION_LLM_API_KEY: "server-key",
         VISION_PROVIDER: "openai-compatible",
       }),
     ).toBeInstanceOf(OpenAiVisionProvider);
   });
 
   it("requires a server key for OpenAI-compatible provider", () => {
-    expect(() => createVisionProvider({ VISION_PROVIDER: "openai-compatible" })).toThrow("LLM_API_KEY or OPENAI_API_KEY");
+    expect(() => createVisionProvider({ VISION_PROVIDER: "openai-compatible" })).toThrow("VISION_LLM_API_KEY");
+  });
+
+  it("uses Doubao Ark as an OpenAI-compatible vision provider", () => {
+    expect(
+      createVisionProvider({
+        ARK_API_KEY: "ark-key",
+        VISION_PROVIDER: "doubao",
+      }),
+    ).toBeInstanceOf(OpenAiVisionProvider);
   });
 });
