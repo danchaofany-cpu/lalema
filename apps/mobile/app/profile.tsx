@@ -1,15 +1,37 @@
 import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
-import { ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Sparkles, Trash2, UserRound } from "lucide-react-native";
+import { Camera, ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, UserRound, X } from "lucide-react-native";
+import { Directory, File, Paths } from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
-import { useMemo, useRef, useState } from "react";
-import { Animated, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { fetchAppVersion, submitFeedback } from "../src/api/appClient";
+import { getUserProfile, saveUserProfile, type UserProfile } from "../src/data/userProfileRepository";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
 
 type SubPageId = "export" | "privacy" | "ai" | "feedback" | null;
 
 const appVersion = "0.1.0";
+
+const defaultProfile: UserProfile = {
+  avatarUri: null,
+  displayName: "匿名设备档案",
+};
+
+const persistAvatarToAppStorage = async (sourceUri: string) => {
+  if (Platform.OS === "web") {
+    return sourceUri;
+  }
+
+  const directory = new Directory(Paths.document, "profile-avatars");
+  directory.create({ idempotent: true, intermediates: true });
+  const extension = sourceUri.split(".").pop()?.split("?")[0] || "jpg";
+  const sourceFile = new File(sourceUri);
+  const targetFile = new File(directory, `avatar_${Date.now()}.${extension}`);
+  sourceFile.copy(targetFile);
+  return targetFile.uri;
+};
 
 const pageTitles: Record<Exclude<SubPageId, null>, string> = {
   ai: "AI 识别说明",
@@ -28,9 +50,31 @@ export default function ProfileScreen() {
   const [dialogVisible, setDialogVisible] = useState(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
+  const [profile, setProfile] = useState<UserProfile>(defaultProfile);
+  const [profileDialogVisible, setProfileDialogVisible] = useState(false);
   const [toast, setToast] = useState("");
   const slide = useRef(new Animated.Value(390)).current;
   const toastAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let active = true;
+
+    getUserProfile()
+      .then((savedProfile) => {
+        if (active) {
+          setProfile(savedProfile);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setProfile(defaultProfile);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -104,6 +148,17 @@ export default function ProfileScreen() {
     showToast("数据已清空");
   };
 
+  const updateProfile = async (nextProfile: UserProfile) => {
+    try {
+      const savedProfile = await saveUserProfile(nextProfile);
+      setProfile(savedProfile);
+      setProfileDialogVisible(false);
+      showToast("个人资料已保存");
+    } catch {
+      showToast("保存失败，请稍后再试");
+    }
+  };
+
   const checkUpdate = async () => {
     if (isCheckingUpdate) {
       return;
@@ -164,15 +219,18 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.profileCard}>
+        <Pressable onPress={() => setProfileDialogVisible(true)} style={({ pressed }) => [styles.profileCard, pressed && styles.profileCardPressed]}>
           <View style={styles.avatar}>
-            <UserRound color={colors.surfacePure} size={31} strokeWidth={2.2} />
+            {profile.avatarUri ? <Image source={{ uri: profile.avatarUri }} style={styles.avatarImage} /> : <UserRound color={colors.surfacePure} size={31} strokeWidth={2.2} />}
           </View>
-          <View>
-            <Text style={styles.profileName}>匿名设备档案</Text>
+          <View style={styles.profileCopy}>
+            <Text style={styles.profileName}>{profile.displayName}</Text>
             <Text style={styles.profileId}>ID: {deviceId.slice(0, 12).toUpperCase()} · {visibleCount} 条记录</Text>
           </View>
-        </View>
+          <View style={styles.editProfileHint}>
+            <Pencil color={colors.muted} size={16} strokeWidth={2.2} />
+          </View>
+        </Pressable>
 
         <SectionTitle title="数据与隐私" />
         <View style={styles.settingsGroup}>
@@ -228,7 +286,129 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      <ProfileEditorDialog
+        onClose={() => setProfileDialogVisible(false)}
+        onSave={(nextProfile) => {
+          void updateProfile(nextProfile);
+        }}
+        profile={profile}
+        visible={profileDialogVisible}
+      />
     </View>
+  );
+}
+
+function ProfileEditorDialog({
+  onClose,
+  onSave,
+  profile,
+  visible,
+}: {
+  onClose: () => void;
+  onSave: (profile: UserProfile) => void;
+  profile: UserProfile;
+  visible: boolean;
+}) {
+  const [avatarUri, setAvatarUri] = useState<string | null>(profile.avatarUri);
+  const [displayName, setDisplayName] = useState(profile.displayName);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (visible) {
+      setAvatarUri(profile.avatarUri);
+      setDisplayName(profile.displayName);
+      setError("");
+    }
+  }, [profile.avatarUri, profile.displayName, visible]);
+
+  const chooseAvatar = async () => {
+    setError("");
+
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setError(permission.canAskAgain ? "需要相册权限才能选择头像。" : "相册权限已关闭，请在系统设置中开启后再试。");
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.85,
+      });
+
+      if (!result.canceled) {
+        const uri = result.assets[0]?.uri;
+        if (uri) {
+          setAvatarUri(await persistAvatarToAppStorage(uri));
+        }
+      }
+    } catch {
+      setError("无法打开相册，请稍后再试。");
+    }
+  };
+
+  return (
+    <Modal animationType="fade" transparent visible={visible}>
+      <View style={styles.dialogOverlay}>
+        <View style={styles.profileDialogBox}>
+          <View style={styles.profileDialogHeader}>
+            <View>
+              <Text style={styles.dialogTitleLeft}>编辑个人资料</Text>
+              <Text style={styles.dialogSub}>只保存在本机，可随时修改</Text>
+            </View>
+            <Pressable hitSlop={8} onPress={onClose} style={styles.dialogCloseButton}>
+              <X color={colors.muted} size={18} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+
+          <View style={styles.avatarPreviewRow}>
+            <Pressable onPress={chooseAvatar} style={styles.avatarLarge}>
+              {avatarUri ? <Image source={{ uri: avatarUri }} style={styles.avatarLargeImage} /> : <UserRound color={colors.surfacePure} size={36} strokeWidth={2.2} />}
+              <View style={styles.avatarCameraBadge}>
+                <Camera color={colors.surfacePure} size={14} strokeWidth={2.4} />
+              </View>
+            </Pressable>
+            <View style={styles.avatarPreviewCopy}>
+              <Text style={styles.previewName}>{displayName.trim() || defaultProfile.displayName}</Text>
+              <Text style={styles.previewDesc}>点击头像从相册选择照片</Text>
+            </View>
+          </View>
+
+          <Text style={styles.inputLabel}>昵称</Text>
+          <TextInput
+            maxLength={16}
+            onChangeText={setDisplayName}
+            placeholder="输入一个昵称"
+            placeholderTextColor={colors.subtle}
+            style={styles.profileInput}
+            value={displayName}
+          />
+
+          <Pressable onPress={chooseAvatar} style={styles.avatarPickButton}>
+            <Camera color={colors.primaryDark} size={18} strokeWidth={2.4} />
+            <Text style={styles.avatarPickText}>{avatarUri ? "重新选择头像" : "从相册选择头像"}</Text>
+          </Pressable>
+          {avatarUri ? (
+            <Pressable onPress={() => setAvatarUri(null)} style={styles.avatarRemoveButton}>
+              <Text style={styles.avatarRemoveText}>移除当前头像</Text>
+            </Pressable>
+          ) : null}
+          {error ? <Text style={styles.profileErrorText}>{error}</Text> : null}
+
+          <View style={styles.dialogButtons}>
+            <Pressable onPress={onClose} style={styles.cancelButton}>
+              <Text style={styles.cancelText}>取消</Text>
+            </Pressable>
+            <Pressable onPress={() => onSave({ avatarUri, displayName })} style={styles.saveProfileButton}>
+              <Text style={styles.saveProfileText}>保存</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -287,7 +467,7 @@ function PrivacyContent() {
 
 function AiContent() {
   return (
-    <View style={[styles.docCard, styles.aiDoc]}>
+    <View style={styles.docCard}>
       <DocBlock title="AI 是怎么工作的？" text="拍照辅助会尝试提取图像里的形态和颜色特征，帮助你减少手动点选步骤。" />
       <DocBlock title="图片会被保存吗？" text="当前产品强调保存前确认。照片只用于辅助识别，最终记录以你确认后的字段为准。" />
       <DocBlock title="它不是诊断" text="AI 结果只用于预填记录，不替代你的判断，也不提供疾病诊断。" />
@@ -367,13 +547,24 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     marginBottom: 32,
   },
+  profileCardPressed: {
+    opacity: 0.72,
+  },
   avatar: {
     alignItems: "center",
     backgroundColor: colors.primary,
     borderRadius: 28,
+    overflow: "hidden",
     height: 56,
     justifyContent: "center",
     width: 56,
+  },
+  avatarImage: {
+    height: "100%",
+    width: "100%",
+  },
+  profileCopy: {
+    flex: 1,
   },
   profileName: {
     color: colors.text,
@@ -384,6 +575,14 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     marginTop: spacing.xs,
+  },
+  editProfileHint: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    height: 32,
+    justifyContent: "center",
+    width: 32,
   },
   sectionTitle: {
     marginBottom: spacing.md,
@@ -488,9 +687,6 @@ const styles = StyleSheet.create({
   centerDoc: {
     alignItems: "center",
   },
-  aiDoc: {
-    backgroundColor: "#FDFBF7",
-  },
   docBlock: {
     marginBottom: spacing.lg,
   },
@@ -590,6 +786,132 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     width: 280,
   },
+  profileDialogBox: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    padding: spacing.xl,
+    width: 320,
+  },
+  profileDialogHeader: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: spacing.xl,
+  },
+  dialogTitleLeft: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  dialogSub: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: spacing.xs,
+  },
+  dialogCloseButton: {
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderRadius: 16,
+    height: 32,
+    justifyContent: "center",
+    width: 32,
+  },
+  avatarPreviewRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.md,
+    marginBottom: spacing.xl,
+  },
+  avatarLarge: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 34,
+    height: 68,
+    justifyContent: "center",
+    overflow: "hidden",
+    width: 68,
+  },
+  avatarLargeImage: {
+    height: "100%",
+    width: "100%",
+  },
+  avatarCameraBadge: {
+    alignItems: "center",
+    backgroundColor: colors.text,
+    borderColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 2,
+    bottom: 0,
+    height: 28,
+    justifyContent: "center",
+    position: "absolute",
+    right: 0,
+    width: 28,
+  },
+  avatarPreviewCopy: {
+    flex: 1,
+  },
+  previewName: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  previewDesc: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: spacing.xs,
+  },
+  inputLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "700",
+    marginBottom: spacing.sm,
+  },
+  profileInput: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    color: colors.text,
+    fontSize: 16,
+    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+  },
+  avatarPickButton: {
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+    padding: 14,
+  },
+  avatarPickText: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  avatarRemoveButton: {
+    alignItems: "center",
+    marginBottom: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  avatarRemoveText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  profileErrorText: {
+    color: colors.danger,
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: spacing.md,
+    textAlign: "center",
+  },
   dialogTitle: {
     color: colors.text,
     fontSize: 18,
@@ -617,6 +939,17 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: colors.text,
+    fontWeight: "700",
+  },
+  saveProfileButton: {
+    alignItems: "center",
+    backgroundColor: colors.text,
+    borderRadius: 16,
+    flex: 1,
+    padding: 14,
+  },
+  saveProfileText: {
+    color: colors.surfacePure,
     fontWeight: "700",
   },
   dangerButton: {
