@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MockVisionProvider } from "./mockVisionProvider";
 import { OpenAiVisionProvider } from "./openAiVisionProvider";
 import { createVisionProvider } from "./visionProviderFactory";
+import { VolcArkResponsesVisionProvider } from "./volcArkResponsesVisionProvider";
 
 describe("createVisionProvider", () => {
   it("uses mock provider by default", () => {
@@ -29,12 +30,12 @@ describe("createVisionProvider", () => {
     expect(() => createVisionProvider({ VISION_PROVIDER: "openai-compatible" })).toThrow("VISION_LLM_API_KEY");
   });
 
-  it("uses Doubao Ark as an OpenAI-compatible vision provider", () => {
+  it("uses Doubao Ark responses provider", () => {
     expect(
       createVisionProvider({
         ARK_API_KEY: "ark-key",
         VISION_PROVIDER: "doubao",
       }),
-    ).toBeInstanceOf(OpenAiVisionProvider);
+    ).toBeInstanceOf(VolcArkResponsesVisionProvider);
   });
 });

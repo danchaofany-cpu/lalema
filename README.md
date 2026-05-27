@@ -79,7 +79,7 @@ VISION_PROVIDER=mock npm run api
 VISION_PROVIDER=doubao \
 VISION_LLM_API_KEY=volcengine-ark-key \
 VISION_LLM_BASE_URL=https://ark.cn-beijing.volces.com/api/v3 \
-VISION_LLM_MODEL=doubao-seed-1-6-vision-250815 \
+VISION_LLM_MODEL=doubao-seed-2-0-lite-260428 \
 VISION_LLM_JSON_MODE=false \
 AI_TEXT_PROVIDER=openai-compatible \
 TEXT_LLM_API_KEY=deepseek-key \
@@ -87,6 +87,8 @@ TEXT_LLM_BASE_URL=https://api.deepseek.com \
 TEXT_LLM_MODEL=deepseek-chat \
 npm run api
 ```
+
+`VISION_PROVIDER=doubao` 会使用火山方舟 Responses API。`VISION_LLM_MODEL` 请填写火山方舟控制台里已经开通的模型 ID 或接入点 ID。
 
 拍照上传默认只在内存中分析，不落盘保存。只有显式设置 `VISION_SAVE_UPLOADS=true` 时，API 才会把上传图片写到 `runtime/uploads`。
 

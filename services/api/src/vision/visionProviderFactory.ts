@@ -2,6 +2,7 @@ import { OpenAiCompatibleClient, readLlmApiKey, readLlmBaseUrl } from "../ai/ope
 import { MockVisionProvider } from "./mockVisionProvider";
 import { OpenAiVisionProvider } from "./openAiVisionProvider";
 import type { VisionProvider } from "./visionProvider";
+import { VolcArkResponsesVisionProvider } from "./volcArkResponsesVisionProvider";
 
 export type VisionProviderEnv = {
   ARK_API_KEY?: string;
@@ -29,7 +30,7 @@ export const createVisionProvider = (env: VisionProviderEnv = process.env): Visi
     return new MockVisionProvider();
   }
 
-  if (provider === "openai" || provider === "openai-compatible" || provider === "doubao") {
+  if (provider === "openai" || provider === "openai-compatible") {
     const apiKey = readVisionApiKey(env);
     if (!apiKey) {
       throw new Error("VISION_LLM_API_KEY, ARK_API_KEY, LLM_API_KEY, or OPENAI_API_KEY is required when VISION_PROVIDER uses a remote vision model");
@@ -42,6 +43,18 @@ export const createVisionProvider = (env: VisionProviderEnv = process.env): Visi
       }),
       readVisionModel(env, provider),
     );
+  }
+
+  if (provider === "doubao") {
+    const apiKey = readVisionApiKey(env);
+    if (!apiKey) {
+      throw new Error("VISION_LLM_API_KEY, ARK_API_KEY, LLM_API_KEY, or OPENAI_API_KEY is required when VISION_PROVIDER uses a remote vision model");
+    }
+    return new VolcArkResponsesVisionProvider({
+      apiKey,
+      baseUrl: readVisionBaseUrl(env, provider),
+      model: readVisionModel(env, provider),
+    });
   }
 
   throw new Error(`Unsupported VISION_PROVIDER: ${provider}`);
@@ -64,7 +77,7 @@ const readVisionModel = (env: VisionProviderEnv, provider: string) => {
     return env.VISION_LLM_MODEL;
   }
   if (provider === "doubao") {
-    return env.ARK_VISION_MODEL ?? "doubao-seed-1-6-vision-250815";
+    return env.ARK_VISION_MODEL ?? "doubao-seed-2-0-lite-260428";
   }
   return env.LLM_VISION_MODEL ?? env.OPENAI_VISION_MODEL ?? "gpt-4o-mini";
 };
