@@ -3,7 +3,6 @@ import { BRISTOL_TYPES } from "@lalema/shared";
 import { Check } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { BottomSheetModal } from "./BottomSheetModal";
 import { useRecordsStore } from "../store/recordsStore";
 import { colors, radii, spacing } from "../theme";
@@ -225,26 +224,39 @@ function StoolShape({ color, selected, type }: { color: string; selected: boolea
 
   if (type === 1) {
     return (
-      <Svg height={24} viewBox="0 0 40 40" width={24}>
-        <Circle cx={14} cy={18} fill={color} opacity={opacity} r={4} />
-        <Circle cx={26} cy={14} fill={color} opacity={opacity} r={5} />
-        <Circle cx={22} cy={26} fill={color} opacity={opacity} r={4.5} />
-      </Svg>
+      <View style={[styles.stoolShape, { opacity }]}>
+        <View style={[styles.stoolPebble, styles.stoolPebbleOne, { backgroundColor: color }]} />
+        <View style={[styles.stoolPebble, styles.stoolPebbleTwo, { backgroundColor: color }]} />
+        <View style={[styles.stoolPebble, styles.stoolPebbleThree, { backgroundColor: color }]} />
+      </View>
     );
   }
 
   if (type === 4) {
     return (
-      <Svg height={24} viewBox="0 0 40 40" width={24}>
-        <Rect fill={color} height={10} opacity={opacity} rx={5} width={24} x={8} y={15} />
-      </Svg>
+      <View style={[styles.stoolShape, { opacity }]}>
+        <View style={[styles.stoolSmooth, { backgroundColor: color }]} />
+      </View>
     );
   }
 
   return (
-    <Svg height={24} viewBox="0 0 40 40" width={24}>
-      <Path d={type <= 3 ? "M10 20c0-3.3 2.7-6 6-6h8c3.3 0 6 2.7 6 6s-2.7 6-6 6h-8c-3.3 0-6-2.7-6-6z" : type <= 5 ? "M10 20a5 5 0 1 0 10 0 5 5 0 1 0-10 0zM22 18a6 6 0 1 0 12 0 6 6 0 1 0-12 0z" : "M20 12c-4 0-7 2.5-8 6-3 0-5 2-5 5s2.5 4 5 4h16c3 0 5-1.5 5-4s-2-5-5-5c0-3.5-3.5-6-8-6z"} fill={color} opacity={opacity} />
-    </Svg>
+    <View style={[styles.stoolShape, { opacity }]}>
+      {type <= 3 ? (
+        <View style={[styles.stoolLog, { backgroundColor: color }]} />
+      ) : type <= 5 ? (
+        <>
+          <View style={[styles.stoolSoftBlob, styles.stoolSoftBlobOne, { backgroundColor: color }]} />
+          <View style={[styles.stoolSoftBlob, styles.stoolSoftBlobTwo, { backgroundColor: color }]} />
+        </>
+      ) : (
+        <>
+          <View style={[styles.stoolCloud, styles.stoolCloudBase, { backgroundColor: color }]} />
+          <View style={[styles.stoolCloud, styles.stoolCloudOne, { backgroundColor: color }]} />
+          <View style={[styles.stoolCloud, styles.stoolCloudTwo, { backgroundColor: color }]} />
+        </>
+      )}
+    </View>
   );
 }
 
@@ -327,6 +339,92 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 10,
     fontWeight: "700",
+  },
+  stoolShape: {
+    height: 24,
+    position: "relative",
+    width: 24,
+  },
+  stoolPebble: {
+    position: "absolute",
+  },
+  stoolPebbleOne: {
+    borderRadius: 5,
+    height: 8,
+    left: 5,
+    top: 10,
+    width: 8,
+  },
+  stoolPebbleTwo: {
+    borderRadius: 6,
+    height: 10,
+    left: 14,
+    top: 6,
+    width: 10,
+  },
+  stoolPebbleThree: {
+    borderRadius: 5,
+    height: 9,
+    left: 11,
+    top: 16,
+    width: 9,
+  },
+  stoolLog: {
+    borderRadius: 9,
+    height: 12,
+    left: 3,
+    position: "absolute",
+    top: 8,
+    width: 18,
+  },
+  stoolSmooth: {
+    borderRadius: 5,
+    height: 10,
+    left: 1,
+    position: "absolute",
+    top: 8,
+    width: 22,
+  },
+  stoolSoftBlob: {
+    position: "absolute",
+  },
+  stoolSoftBlobOne: {
+    borderRadius: 7,
+    height: 12,
+    left: 4,
+    top: 10,
+    width: 12,
+  },
+  stoolSoftBlobTwo: {
+    borderRadius: 8,
+    height: 14,
+    left: 13,
+    top: 7,
+    width: 14,
+  },
+  stoolCloud: {
+    position: "absolute",
+  },
+  stoolCloudBase: {
+    borderRadius: 6,
+    height: 9,
+    left: 3,
+    top: 13,
+    width: 20,
+  },
+  stoolCloudOne: {
+    borderRadius: 7,
+    height: 13,
+    left: 5,
+    top: 8,
+    width: 13,
+  },
+  stoolCloudTwo: {
+    borderRadius: 8,
+    height: 15,
+    left: 13,
+    top: 6,
+    width: 15,
   },
   colorRow: {
     flexDirection: "row",

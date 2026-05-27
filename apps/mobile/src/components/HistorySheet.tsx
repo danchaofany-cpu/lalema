@@ -2,7 +2,6 @@ import type { BowelRecord, BristolType } from "@lalema/shared";
 import { ChevronLeft, ChevronRight, Clock3, Edit3 } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors, radii, spacing } from "../theme";
 import { BottomSheetModal } from "./BottomSheetModal";
 
@@ -216,64 +215,72 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
 function BristolShape({ bgColor, color, type }: { bgColor: string; color: string; type: BristolType }) {
   if (type === 1) {
     return (
-      <Svg height={56} viewBox="0 0 40 40" width={56}>
-        <Circle cx={13} cy={18} fill={color} r={5.2} />
-        <Circle cx={26} cy={14} fill={color} r={6.2} />
-        <Circle cx={22} cy={27} fill={color} r={5.8} />
-      </Svg>
+      <View style={styles.bristolShapeLarge}>
+        <View style={[styles.bristolPebbleLarge, styles.bristolPebbleLargeOne, { backgroundColor: color }]} />
+        <View style={[styles.bristolPebbleLarge, styles.bristolPebbleLargeTwo, { backgroundColor: color }]} />
+        <View style={[styles.bristolPebbleLarge, styles.bristolPebbleLargeThree, { backgroundColor: color }]} />
+      </View>
     );
   }
 
   if (type === 2) {
     return (
-      <Svg height={56} viewBox="0 0 40 40" width={56}>
-        <Path d="M7 20c0-4.7 3.8-8.2 8.5-8.2h9c4.7 0 8.5 3.5 8.5 8.2s-3.8 8.2-8.5 8.2h-9C10.8 28.2 7 24.7 7 20z" fill={color} />
-        <Circle cx={15.5} cy={17.8} fill={bgColor} opacity={0.82} r={2.2} />
-        <Circle cx={22} cy={23.4} fill={bgColor} opacity={0.76} r={2} />
-        <Circle cx={26} cy={17.7} fill={bgColor} opacity={0.78} r={2.4} />
-      </Svg>
+      <View style={styles.bristolShapeLarge}>
+        <View style={[styles.bristolLogLarge, { backgroundColor: color }]}>
+          <View style={[styles.bristolSpotLarge, styles.bristolSpotLargeOne, { backgroundColor: bgColor }]} />
+          <View style={[styles.bristolSpotLarge, styles.bristolSpotLargeTwo, { backgroundColor: bgColor }]} />
+          <View style={[styles.bristolSpotLarge, styles.bristolSpotLargeThree, { backgroundColor: bgColor }]} />
+        </View>
+      </View>
     );
   }
 
   if (type === 3) {
     return (
-      <Svg height={56} viewBox="0 0 40 40" width={56}>
-        <Rect fill={color} height={14} rx={7} width={26} x={7} y={13} />
-        <Path d="M15 15.5v4.5M24.5 15.5v3.8M20 27v-4.5" fill="none" opacity={0.82} stroke={bgColor} strokeLinecap="round" strokeWidth={2.2} />
-      </Svg>
+      <View style={styles.bristolShapeLarge}>
+        <View style={[styles.bristolSausageLarge, { backgroundColor: color }]}>
+          <View style={[styles.bristolStripeLarge, { backgroundColor: bgColor, left: 12, top: 4 }]} />
+          <View style={[styles.bristolStripeLarge, { backgroundColor: bgColor, left: 25, top: 4 }]} />
+          <View style={[styles.bristolStripeLarge, { backgroundColor: bgColor, left: 19, top: 12 }]} />
+        </View>
+      </View>
     );
   }
 
   if (type === 4) {
     return (
-      <Svg height={56} viewBox="0 0 40 40" width={56}>
-        <Rect fill={color} height={11} rx={5.5} width={30} x={5} y={14.5} />
-      </Svg>
+      <View style={styles.bristolShapeLarge}>
+        <View style={[styles.bristolSmoothLarge, { backgroundColor: color }]} />
+      </View>
     );
   }
 
   if (type === 5) {
     return (
-      <Svg height={56} viewBox="0 0 40 40" width={56}>
-        <Circle cx={14} cy={21} fill={color} r={6} />
-        <Circle cx={25} cy={18} fill={color} r={7} />
-      </Svg>
+      <View style={styles.bristolShapeLarge}>
+        <View style={[styles.bristolSoftBlobLarge, styles.bristolSoftBlobLargeOne, { backgroundColor: color }]} />
+        <View style={[styles.bristolSoftBlobLarge, styles.bristolSoftBlobLargeTwo, { backgroundColor: color }]} />
+      </View>
     );
   }
 
   if (type === 6) {
     return (
-      <Svg height={56} viewBox="0 0 40 40" width={56}>
-        <Path d="M20 10.5c-4.6 0-7.8 2.8-9 6.5-3.5.1-5.8 2.3-5.8 5.6s2.8 5 6.1 5h17.3c3.3 0 6.1-1.8 6.1-5 0-3.4-2.4-5.6-5.8-5.6-.2-3.8-3.9-6.5-8.9-6.5z" fill={color} />
-      </Svg>
+      <View style={styles.bristolShapeLarge}>
+        <View style={[styles.bristolCloudLarge, styles.bristolCloudLargeBase, { backgroundColor: color }]} />
+        <View style={[styles.bristolCloudLarge, styles.bristolCloudLargeOne, { backgroundColor: color }]} />
+        <View style={[styles.bristolCloudLarge, styles.bristolCloudLargeTwo, { backgroundColor: color }]} />
+        <View style={[styles.bristolCloudLarge, styles.bristolCloudLargeThree, { backgroundColor: color }]} />
+      </View>
     );
   }
 
   return (
-    <Svg height={56} viewBox="0 0 40 40" width={56}>
-      <Path d="M20 28.5c-8 0-14-2.8-14-6.2 0-3.5 6-6.2 14-6.2s14 2.7 14 6.2c0 3.4-6 6.2-14 6.2z" fill={color} />
-      <Path d="M13.5 13.2c2.5-2.3 4.9.2 6.6-1.1 2-1.5 3.9-2.4 6.8.2" fill="none" opacity={0.5} stroke={color} strokeLinecap="round" strokeWidth={2.2} />
-    </Svg>
+    <View style={styles.bristolShapeLarge}>
+      <View style={[styles.bristolWateryLarge, { backgroundColor: color }]} />
+      <View style={[styles.bristolRippleLarge, styles.bristolRippleLargeOne, { backgroundColor: color }]} />
+      <View style={[styles.bristolRippleLarge, styles.bristolRippleLargeTwo, { backgroundColor: color }]} />
+    </View>
   );
 }
 
@@ -474,6 +481,164 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: spacing.md,
     width: 76,
+  },
+  bristolShapeLarge: {
+    height: 56,
+    position: "relative",
+    width: 56,
+  },
+  bristolPebbleLarge: {
+    position: "absolute",
+  },
+  bristolPebbleLargeOne: {
+    borderRadius: 8,
+    height: 13,
+    left: 13,
+    top: 20,
+    width: 13,
+  },
+  bristolPebbleLargeTwo: {
+    borderRadius: 10,
+    height: 17,
+    left: 29,
+    top: 14,
+    width: 17,
+  },
+  bristolPebbleLargeThree: {
+    borderRadius: 9,
+    height: 15,
+    left: 24,
+    top: 31,
+    width: 15,
+  },
+  bristolLogLarge: {
+    borderRadius: 14,
+    height: 22,
+    left: 9,
+    overflow: "hidden",
+    position: "absolute",
+    top: 18,
+    width: 38,
+  },
+  bristolSpotLarge: {
+    borderRadius: 4,
+    opacity: 0.82,
+    position: "absolute",
+  },
+  bristolSpotLargeOne: {
+    height: 6,
+    left: 11,
+    top: 5,
+    width: 6,
+  },
+  bristolSpotLargeTwo: {
+    height: 5,
+    left: 20,
+    top: 13,
+    width: 5,
+  },
+  bristolSpotLargeThree: {
+    height: 7,
+    left: 28,
+    top: 6,
+    width: 7,
+  },
+  bristolSausageLarge: {
+    borderRadius: 12,
+    height: 20,
+    left: 10,
+    position: "absolute",
+    top: 18,
+    width: 36,
+  },
+  bristolStripeLarge: {
+    borderRadius: 2,
+    height: 8,
+    opacity: 0.72,
+    position: "absolute",
+    width: 4,
+  },
+  bristolSmoothLarge: {
+    borderRadius: 9,
+    height: 16,
+    left: 7,
+    position: "absolute",
+    top: 20,
+    width: 42,
+  },
+  bristolSoftBlobLarge: {
+    position: "absolute",
+  },
+  bristolSoftBlobLargeOne: {
+    borderRadius: 12,
+    height: 20,
+    left: 13,
+    top: 24,
+    width: 20,
+  },
+  bristolSoftBlobLargeTwo: {
+    borderRadius: 14,
+    height: 24,
+    left: 27,
+    top: 18,
+    width: 24,
+  },
+  bristolCloudLarge: {
+    position: "absolute",
+  },
+  bristolCloudLargeBase: {
+    borderRadius: 12,
+    height: 18,
+    left: 7,
+    top: 26,
+    width: 42,
+  },
+  bristolCloudLargeOne: {
+    borderRadius: 13,
+    height: 24,
+    left: 11,
+    top: 19,
+    width: 24,
+  },
+  bristolCloudLargeTwo: {
+    borderRadius: 15,
+    height: 28,
+    left: 24,
+    top: 14,
+    width: 28,
+  },
+  bristolCloudLargeThree: {
+    borderRadius: 10,
+    height: 18,
+    left: 35,
+    top: 25,
+    width: 18,
+  },
+  bristolWateryLarge: {
+    borderRadius: 18,
+    height: 19,
+    left: 6,
+    position: "absolute",
+    top: 27,
+    width: 44,
+  },
+  bristolRippleLarge: {
+    borderRadius: 3,
+    height: 5,
+    opacity: 0.45,
+    position: "absolute",
+  },
+  bristolRippleLargeOne: {
+    left: 15,
+    top: 16,
+    transform: [{ rotate: "-10deg" }],
+    width: 14,
+  },
+  bristolRippleLargeTwo: {
+    left: 29,
+    top: 15,
+    transform: [{ rotate: "10deg" }],
+    width: 16,
   },
   detailTypeText: {
     color: colors.text,
