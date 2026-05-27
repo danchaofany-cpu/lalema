@@ -1,6 +1,6 @@
 import { type Href, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import type { DailyCopyResponse, VisionAnalyzeResult } from "@lalema/shared";
+import { createMockVisionAnalysis, type DailyCopyResponse, type VisionAnalyzeResult } from "@lalema/shared";
 import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -9,7 +9,6 @@ import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
-import { MagicCameraOverlay, type MagicCameraOutcome } from "../src/components/MagicCameraOverlay";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
 import { Card } from "../src/components/ui";
@@ -34,8 +33,8 @@ export default function HomeScreen() {
   const [historyVisible, setHistoryVisible] = useState(false);
   const [selectedHistoryRecordId, setSelectedHistoryRecordId] = useState<string | null>(null);
   const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
-  const [magicCameraVisible, setMagicCameraVisible] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalyzeResult | null>(null);
   const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
@@ -102,28 +101,19 @@ export default function HomeScreen() {
   const closePhotoChoice = () => {
     setPhotoChoiceVisible(false);
     setPhotoError("");
+    setIsPickingPhoto(false);
     setDepth(timerRunning || recordSheetVisible || scannerVisible);
   };
 
   const openPhotoChoice = () => {
     setPhotoError("");
+    setIsPickingPhoto(false);
     setPhotoChoiceVisible(true);
     setDepth(true);
   };
 
-  const openMagicCamera = () => {
-    setPhotoError("");
-    setPhotoChoiceVisible(false);
-    setMagicCameraVisible(true);
-    setDepth(false);
-  };
-
-  const closeMagicCamera = () => {
-    setMagicCameraVisible(false);
-    setDepth(timerRunning || recordSheetVisible || scannerVisible);
-  };
-
   const startAiFlow = async (photoUri: string) => {
+    const recordId = `photo_${Date.now()}`;
     setSelectedPhotoUri(photoUri);
     setPhotoChoiceVisible(false);
     setScannerVisible(true);
@@ -131,7 +121,7 @@ export default function HomeScreen() {
 
     try {
       const result = await analyzeUploadedPhoto(photoUri, {
-        recordId: `photo_${Date.now()}`,
+        recordId,
       });
       setScannerVisible(false);
       setVisionResult(result);
@@ -139,18 +129,29 @@ export default function HomeScreen() {
       setTimerDuration(null);
       setRecordSheetVisible(true);
     } catch {
+      const fallback = createMockVisionAnalysis({ photoLocalUri: photoUri, recordId });
       setScannerVisible(false);
-      setSelectedPhotoUri(null);
-      setVisionResult(null);
-      setPhotoError("AI 识别服务暂不可用。你仍然可以手动记录，或稍后再试。");
-      setPhotoChoiceVisible(true);
+      setVisionResult({
+        ...fallback,
+        confidence: 0,
+        explanation: "AI 识别服务暂不可用。已先进入确认页，请手动选择类型、颜色和状态后保存。",
+      });
+      setAiPrefill(true);
+      setTimerDuration(null);
+      setRecordSheetVisible(true);
+      setPhotoError("");
     }
   };
 
   const choosePhoto = async (source: "camera" | "library") => {
+    if (isPickingPhoto) {
+      return;
+    }
+
     setPhotoError("");
+    setIsPickingPhoto(true);
     try {
-      const permission = source === "camera"
+      const permission = source === "camera" && Platform.OS !== "web"
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
@@ -159,7 +160,7 @@ export default function HomeScreen() {
         return;
       }
 
-      const result = source === "camera"
+      const result = source === "camera" && Platform.OS !== "web"
         ? await ImagePicker.launchCameraAsync({ allowsEditing: false, mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 })
         : await ImagePicker.launchImageLibraryAsync({ allowsEditing: false, mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 });
 
@@ -167,64 +168,15 @@ export default function HomeScreen() {
         const uri = result.assets[0]?.uri;
         if (uri) {
           void startAiFlow(uri);
+        } else {
+          setPhotoError("没有读取到照片，请重新选择，或先手动记录。");
         }
       }
     } catch {
       setPhotoError(source === "camera" ? "无法打开相机，请试试从相册选择。" : "无法打开相册，请稍后再试。");
+    } finally {
+      setIsPickingPhoto(false);
     }
-  };
-
-  const captureFromMagicCamera = async (): Promise<MagicCameraOutcome> => {
-    setPhotoError("");
-    if (Platform.OS === "web") {
-      return { message: "网页预览暂不唤醒相机，请在 Expo Go 真机拍照，或先从相册选择。", status: "error" };
-    }
-
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-
-      if (!permission.granted) {
-        return {
-          message: permission.canAskAgain ? "需要相机权限才能拍照辅助。也可以从相册选择。" : "相机权限已关闭，请在系统设置中开启；现在可以先从相册选择。",
-          status: "error",
-        };
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: false,
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.82,
-      });
-
-      if (result.canceled) {
-        return { status: "cancelled" };
-      }
-
-      const uri = result.assets[0]?.uri;
-      return uri ? { status: "captured", uri } : { status: "cancelled" };
-    } catch {
-      return { message: "无法打开相机，请试试从相册选择。", status: "error" };
-    }
-  };
-
-  const finishMagicCamera = (outcome: MagicCameraOutcome) => {
-    setMagicCameraVisible(false);
-
-    if (outcome.status === "captured") {
-      setTimeout(() => {
-        void startAiFlow(outcome.uri);
-      }, 220);
-      return;
-    }
-
-    if (outcome.status === "error") {
-      setPhotoError(outcome.message);
-      setPhotoChoiceVisible(true);
-      setDepth(true);
-      return;
-    }
-
-    setDepth(timerRunning || recordSheetVisible || scannerVisible);
   };
 
   const onTimerRunningChange = (running: boolean) => {
@@ -309,8 +261,15 @@ export default function HomeScreen() {
         </ScrollView>
       </Animated.View>
 
-      <PhotoAssistSheet error={photoError} hint={dailyCopy?.home.photoAssistHint} onClose={closePhotoChoice} onPickCamera={openMagicCamera} onPickLibrary={() => void choosePhoto("library")} visible={photoChoiceVisible} />
-      <MagicCameraOverlay visible={magicCameraVisible} onCapture={captureFromMagicCamera} onClose={closeMagicCamera} onFinish={finishMagicCamera} />
+      <PhotoAssistSheet
+        error={photoError}
+        hint={dailyCopy?.home.photoAssistHint}
+        isPicking={isPickingPhoto}
+        onClose={closePhotoChoice}
+        onPickCamera={() => void choosePhoto("camera")}
+        onPickLibrary={() => void choosePhoto("library")}
+        visible={photoChoiceVisible}
+      />
       <HistorySheet
         records={records}
         selectedRecordId={selectedHistoryRecordId}
@@ -354,7 +313,23 @@ function ActionCard({ Icon, description, onPress, title, tone }: { Icon: typeof 
   );
 }
 
-function PhotoAssistSheet({ error, hint, onClose, onPickCamera, onPickLibrary, visible }: { error: string; hint?: string; onClose: () => void; onPickCamera: () => void; onPickLibrary: () => void; visible: boolean }) {
+function PhotoAssistSheet({
+  error,
+  hint,
+  isPicking,
+  onClose,
+  onPickCamera,
+  onPickLibrary,
+  visible,
+}: {
+  error: string;
+  hint?: string;
+  isPicking: boolean;
+  onClose: () => void;
+  onPickCamera: () => void;
+  onPickLibrary: () => void;
+  visible: boolean;
+}) {
   return (
     <BottomSheetModal dimOpacity={0.2} onClose={onClose} sheetStyle={styles.photoSheet} visible={visible}>
         <View style={styles.photoSheetHeader}>
@@ -367,14 +342,14 @@ function PhotoAssistSheet({ error, hint, onClose, onPickCamera, onPickLibrary, v
           </Pressable>
         </View>
         <View style={styles.photoActions}>
-          <Pressable onPress={onPickCamera} style={styles.photoAction}>
+          <Pressable disabled={isPicking} onPress={onPickCamera} style={[styles.photoAction, isPicking && styles.photoActionDisabled]}>
             <Camera color={colors.text} size={22} strokeWidth={2.4} />
-            <Text style={styles.photoActionTitle}>拍一张</Text>
+            <Text style={styles.photoActionTitle}>{isPicking ? "打开中..." : "拍一张"}</Text>
             <Text style={styles.photoActionHint}>唤醒相机</Text>
           </Pressable>
-          <Pressable onPress={onPickLibrary} style={styles.photoAction}>
+          <Pressable disabled={isPicking} onPress={onPickLibrary} style={[styles.photoAction, isPicking && styles.photoActionDisabled]}>
             <ImagePlus color={colors.text} size={22} strokeWidth={2.4} />
-            <Text style={styles.photoActionTitle}>相册上传</Text>
+            <Text style={styles.photoActionTitle}>{isPicking ? "打开中..." : "相册上传"}</Text>
             <Text style={styles.photoActionHint}>选择已有照片</Text>
           </Pressable>
         </View>
@@ -591,6 +566,9 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
     padding: spacing.lg,
+  },
+  photoActionDisabled: {
+    opacity: 0.58,
   },
   photoActionTitle: {
     color: colors.text,
