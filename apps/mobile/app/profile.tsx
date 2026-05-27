@@ -1,5 +1,5 @@
 import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
-import { Camera, ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, X } from "lucide-react-native";
+import { Camera, ChevronLeft, ChevronRight, Dices, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, X } from "lucide-react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -20,8 +20,23 @@ const maxAvatarScale = 4;
 const defaultProfile: UserProfile = {
   avatarUri: null,
   builtinAvatarId: "blue",
-  displayName: "匿名设备档案",
+  displayName: "便便观察员",
 };
+
+const nicknamePresets = [
+  "今日顺顺",
+  "肚肚记录官",
+  "肠道小侦探",
+  "身体小信使",
+  "便便小管家",
+  "健康小雷达",
+  "顺畅小记者",
+  "拉拉小队员",
+  "排便小队员",
+  "肚肚情报员",
+  "肠道记录员",
+  "规律小能手",
+];
 
 const builtinAvatars: Array<{ id: BuiltinAvatarId; label: string; source: ImageSourcePropType }> = [
   { id: "blue", label: "蓝色", source: require("../assets/avatars/avatar-blue.png") },
@@ -559,6 +574,12 @@ function ProfileEditorDialog({
     }
   };
 
+  const rollNickname = () => {
+    const availableNames = nicknamePresets.filter((name) => name !== displayName.trim());
+    const names = availableNames.length > 0 ? availableNames : nicknamePresets;
+    setDisplayName(names[Math.floor(Math.random() * names.length)]);
+  };
+
   return (
     <Modal animationType="fade" transparent visible={visible}>
       {candidateAvatar ? (
@@ -651,14 +672,19 @@ function ProfileEditorDialog({
               </View>
 
               <Text style={styles.inputLabel}>昵称</Text>
-              <TextInput
-                maxLength={16}
-                onChangeText={setDisplayName}
-                placeholder="输入一个昵称"
-                placeholderTextColor={colors.subtle}
-                style={styles.profileInput}
-                value={displayName}
-              />
+              <View style={styles.profileInputShell}>
+                <TextInput
+                  maxLength={16}
+                  onChangeText={setDisplayName}
+                  placeholder="输入一个昵称"
+                  placeholderTextColor={colors.subtle}
+                  style={styles.profileInput}
+                  value={displayName}
+                />
+                <Pressable accessibilityLabel="随机昵称" hitSlop={8} onPress={rollNickname} style={styles.nicknameDiceButton}>
+                  <Dices color={colors.primaryDark} size={20} strokeWidth={2.4} />
+                </Pressable>
+              </View>
 
               <Pressable onPress={chooseAvatar} style={styles.avatarPickButton}>
                 <Camera color={colors.primaryDark} size={18} strokeWidth={2.4} />
@@ -1244,16 +1270,29 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: spacing.sm,
   },
-  profileInput: {
+  profileInputShell: {
     backgroundColor: colors.background,
     borderColor: colors.border,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    color: colors.text,
-    fontSize: 16,
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: spacing.md,
+  },
+  profileInput: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 16,
     paddingHorizontal: spacing.lg,
     paddingVertical: 14,
+  },
+  nicknameDiceButton: {
+    alignItems: "center",
+    borderRadius: 15,
+    height: 38,
+    justifyContent: "center",
+    marginRight: spacing.sm,
+    width: 38,
   },
   builtinAvatarGrid: {
     flexDirection: "row",

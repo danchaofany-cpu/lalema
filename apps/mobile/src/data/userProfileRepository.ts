@@ -16,7 +16,7 @@ const builtinAvatarIds: BuiltinAvatarId[] = ["blue", "pink", "yellow", "purple",
 const defaultProfile: UserProfile = {
   avatarUri: null,
   builtinAvatarId: "blue",
-  displayName: "匿名设备档案",
+  displayName: "便便观察员",
 };
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -89,7 +89,8 @@ export const saveUserProfile = async (profile: UserProfile): Promise<UserProfile
 };
 
 const normalizeProfile = (profile: Partial<UserProfile>): UserProfile => {
-  const displayName = profile.displayName?.trim().slice(0, 16) || defaultProfile.displayName;
+  const rawDisplayName = profile.displayName?.trim().slice(0, 16);
+  const displayName = !rawDisplayName || rawDisplayName === "匿名设备档案" ? defaultProfile.displayName : rawDisplayName;
   const avatarUri = typeof profile.avatarUri === "string" && profile.avatarUri.trim() ? profile.avatarUri.trim() : null;
   const builtinAvatarId =
     !avatarUri && builtinAvatarIds.includes(profile.builtinAvatarId as BuiltinAvatarId) ? (profile.builtinAvatarId as BuiltinAvatarId) : avatarUri ? null : defaultProfile.builtinAvatarId;
