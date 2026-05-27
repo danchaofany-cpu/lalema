@@ -580,6 +580,14 @@ function ProfileEditorDialog({
     setDisplayName(names[Math.floor(Math.random() * names.length)]);
   };
 
+  const cropImageStyle = candidateAvatar
+    ? {
+        height: candidateAvatar.height * Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height),
+        transform: [{ translateX: cropTransform.x }, { translateY: cropTransform.y }, { scale: cropTransform.scale }],
+        width: candidateAvatar.width * Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height),
+      }
+    : null;
+
   return (
     <Modal animationType="fade" transparent visible={visible}>
       {candidateAvatar ? (
@@ -603,15 +611,11 @@ function ProfileEditorDialog({
             <View style={styles.avatarCropBox} {...cropPanResponder.panHandlers}>
               <Image
                 source={{ uri: candidateAvatar.uri }}
-                style={[
-                  styles.avatarCropImage,
-                  {
-                    height: candidateAvatar.height * Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height),
-                    transform: [{ translateX: cropTransform.x }, { translateY: cropTransform.y }, { scale: cropTransform.scale }],
-                    width: candidateAvatar.width * Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height),
-                  },
-                ]}
+                style={[styles.avatarCropImage, styles.avatarCropImageDimmed, cropImageStyle]}
               />
+              <View pointerEvents="none" style={styles.avatarCropClearCircle}>
+                <Image source={{ uri: candidateAvatar.uri }} style={[styles.avatarCropImage, cropImageStyle]} />
+              </View>
               <View pointerEvents="none" style={styles.avatarCropCircle} />
             </View>
           </View>
@@ -1128,6 +1132,18 @@ const styles = StyleSheet.create({
   },
   avatarCropImage: {
     position: "absolute",
+  },
+  avatarCropImageDimmed: {
+    opacity: 0.38,
+  },
+  avatarCropClearCircle: {
+    alignItems: "center",
+    borderRadius: avatarCropSize / 2,
+    height: avatarCropSize,
+    justifyContent: "center",
+    overflow: "hidden",
+    position: "absolute",
+    width: avatarCropSize,
   },
   avatarCropCircle: {
     borderColor: "rgba(255,255,255,0.9)",
