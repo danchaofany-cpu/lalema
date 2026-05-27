@@ -1,10 +1,11 @@
 import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
 import { Camera, ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, UserRound, X } from "lucide-react-native";
 import { Directory, File, Paths } from "expo-file-system";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { fetchAppVersion, submitFeedback } from "../src/api/appClient";
 import { getUserProfile, saveUserProfile, type UserProfile } from "../src/data/userProfileRepository";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -13,6 +14,8 @@ import { colors, radii, spacing } from "../src/theme";
 type SubPageId = "export" | "privacy" | "ai" | "feedback" | null;
 
 const appVersion = "0.1.0";
+const avatarCropSize = 292;
+const maxAvatarScale = 4;
 
 const defaultProfile: UserProfile = {
   avatarUri: null,
@@ -31,6 +34,34 @@ const persistAvatarToAppStorage = async (sourceUri: string) => {
   const targetFile = new File(directory, `avatar_${Date.now()}.${extension}`);
   sourceFile.copy(targetFile);
   return targetFile.uri;
+};
+
+const getImageSize = (uri: string) =>
+  new Promise<{ height: number; width: number }>((resolve, reject) => {
+    Image.getSize(uri, (width, height) => resolve({ height, width }), reject);
+  });
+
+const getTouchDistance = (touches: Array<{ pageX: number; pageY: number }>) => {
+  if (touches.length < 2) {
+    return 0;
+  }
+  const [first, second] = touches;
+  return Math.hypot(second.pageX - first.pageX, second.pageY - first.pageY);
+};
+
+const getTouchCenter = (touches: Array<{ pageX: number; pageY: number }>) => {
+  const count = Math.max(1, touches.length);
+  const total = touches.reduce(
+    (sum, touch) => ({
+      x: sum.x + touch.pageX,
+      y: sum.y + touch.pageY,
+    }),
+    { x: 0, y: 0 },
+  );
+  return {
+    x: total.x / count,
+    y: total.y / count,
+  };
 };
 
 const pageTitles: Record<Exclude<SubPageId, null>, string> = {
@@ -311,18 +342,106 @@ function ProfileEditorDialog({
   visible: boolean;
 }) {
   const [avatarUri, setAvatarUri] = useState<string | null>(profile.avatarUri);
-  const [candidateAvatarUri, setCandidateAvatarUri] = useState<string | null>(null);
+  const [candidateAvatar, setCandidateAvatar] = useState<{ height: number; uri: string; width: number } | null>(null);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [error, setError] = useState("");
+  const [isCroppingAvatar, setIsCroppingAvatar] = useState(false);
+  const [cropTransform, setCropTransform] = useState({ scale: 1, x: 0, y: 0 });
+  const candidateAvatarRef = useRef(candidateAvatar);
+  const cropTransformRef = useRef(cropTransform);
+  const gestureStartRef = useRef({
+    distance: 0,
+    scale: 1,
+    touchX: 0,
+    touchY: 0,
+    x: 0,
+    y: 0,
+  });
+
+  useEffect(() => {
+    candidateAvatarRef.current = candidateAvatar;
+  }, [candidateAvatar]);
 
   useEffect(() => {
     if (visible) {
       setAvatarUri(profile.avatarUri);
-      setCandidateAvatarUri(null);
+      candidateAvatarRef.current = null;
+      setCandidateAvatar(null);
       setDisplayName(profile.displayName);
       setError("");
+      updateCropTransform({ scale: 1, x: 0, y: 0 });
     }
   }, [profile.avatarUri, profile.displayName, visible]);
+
+  const getBoundedCropTransform = (nextTransform: { scale: number; x: number; y: number }) => {
+    const currentCandidate = candidateAvatarRef.current;
+    if (!currentCandidate) {
+      return nextTransform;
+    }
+
+    const baseScale = Math.max(avatarCropSize / currentCandidate.width, avatarCropSize / currentCandidate.height);
+    const displayWidth = currentCandidate.width * baseScale * nextTransform.scale;
+    const displayHeight = currentCandidate.height * baseScale * nextTransform.scale;
+    const maxX = Math.max(0, (displayWidth - avatarCropSize) / 2);
+    const maxY = Math.max(0, (displayHeight - avatarCropSize) / 2);
+
+    return {
+      scale: Math.min(maxAvatarScale, Math.max(1, nextTransform.scale)),
+      x: Math.min(maxX, Math.max(-maxX, nextTransform.x)),
+      y: Math.min(maxY, Math.max(-maxY, nextTransform.y)),
+    };
+  };
+
+  const updateCropTransform = (nextTransform: { scale: number; x: number; y: number }) => {
+    const bounded = getBoundedCropTransform(nextTransform);
+    cropTransformRef.current = bounded;
+    setCropTransform(bounded);
+  };
+
+  const cropPanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: (event) => {
+        const touches = event.nativeEvent.touches;
+        const center = getTouchCenter(touches);
+        gestureStartRef.current = {
+          distance: getTouchDistance(touches),
+          scale: cropTransformRef.current.scale,
+          touchX: center.x,
+          touchY: center.y,
+          x: cropTransformRef.current.x,
+          y: cropTransformRef.current.y,
+        };
+      },
+      onPanResponderMove: (event, gestureState) => {
+        const touches = event.nativeEvent.touches;
+
+        if (touches.length >= 2) {
+          const center = getTouchCenter(touches);
+          const nextScale =
+            gestureStartRef.current.distance > 0
+              ? gestureStartRef.current.scale * (getTouchDistance(touches) / gestureStartRef.current.distance)
+              : cropTransformRef.current.scale;
+          updateCropTransform({
+            scale: nextScale,
+            x: gestureStartRef.current.x + center.x - gestureStartRef.current.touchX,
+            y: gestureStartRef.current.y + center.y - gestureStartRef.current.touchY,
+          });
+          return;
+        }
+
+        updateCropTransform({
+          scale: cropTransformRef.current.scale,
+          x: gestureStartRef.current.x + gestureState.dx,
+          y: gestureStartRef.current.y + gestureState.dy,
+        });
+      },
+      onPanResponderRelease: () => {
+        updateCropTransform(cropTransformRef.current);
+      },
+    }),
+  ).current;
 
   const chooseAvatar = async () => {
     setError("");
@@ -335,8 +454,7 @@ function ProfileEditorDialog({
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        allowsEditing: true,
-        aspect: [1, 1],
+        allowsEditing: false,
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         quality: 0.85,
       });
@@ -344,7 +462,11 @@ function ProfileEditorDialog({
       if (!result.canceled) {
         const uri = result.assets[0]?.uri;
         if (uri) {
-          setCandidateAvatarUri(await persistAvatarToAppStorage(uri));
+          const size = await getImageSize(uri);
+          const nextCandidate = { ...size, uri };
+          candidateAvatarRef.current = nextCandidate;
+          setCandidateAvatar(nextCandidate);
+          updateCropTransform({ scale: 1, x: 0, y: 0 });
         }
       }
     } catch {
@@ -352,43 +474,115 @@ function ProfileEditorDialog({
     }
   };
 
+  const confirmAvatarCrop = async () => {
+    if (!candidateAvatar || isCroppingAvatar) {
+      return;
+    }
+
+    setIsCroppingAvatar(true);
+    setError("");
+    try {
+      const baseScale = Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height);
+      const effectiveScale = baseScale * cropTransform.scale;
+      const displayWidth = candidateAvatar.width * effectiveScale;
+      const displayHeight = candidateAvatar.height * effectiveScale;
+      const imageLeft = (avatarCropSize - displayWidth) / 2 + cropTransform.x;
+      const imageTop = (avatarCropSize - displayHeight) / 2 + cropTransform.y;
+      const cropSize = avatarCropSize / effectiveScale;
+      const cropWidth = Math.min(candidateAvatar.width, cropSize);
+      const cropHeight = Math.min(candidateAvatar.height, cropSize);
+      const originX = Math.min(Math.max(0, -imageLeft / effectiveScale), candidateAvatar.width - cropWidth);
+      const originY = Math.min(Math.max(0, -imageTop / effectiveScale), candidateAvatar.height - cropHeight);
+
+      const cropped = await manipulateAsync(
+        candidateAvatar.uri,
+        [
+          {
+            crop: {
+              height: cropHeight,
+              originX,
+              originY,
+              width: cropWidth,
+            },
+          },
+          {
+            resize: {
+              height: 512,
+              width: 512,
+            },
+          },
+        ],
+        { compress: 0.88, format: SaveFormat.JPEG },
+      );
+      setAvatarUri(await persistAvatarToAppStorage(cropped.uri));
+      candidateAvatarRef.current = null;
+      setCandidateAvatar(null);
+      updateCropTransform({ scale: 1, x: 0, y: 0 });
+    } catch {
+      setError("头像裁剪失败，请重新选择一次。");
+    } finally {
+      setIsCroppingAvatar(false);
+    }
+  };
+
   return (
     <Modal animationType="fade" transparent visible={visible}>
-      <View style={styles.dialogOverlay}>
+      {candidateAvatar ? (
+        <View style={styles.avatarCropScreen}>
+          <View style={styles.avatarCropHeader}>
+            <Pressable
+              hitSlop={12}
+              onPress={() => {
+                candidateAvatarRef.current = null;
+                setCandidateAvatar(null);
+              }}
+              style={styles.avatarCropBack}
+            >
+              <ChevronLeft color={colors.surfacePure} size={34} strokeWidth={2.1} />
+            </Pressable>
+            <Text style={styles.avatarCropTitle}>移动和缩放</Text>
+            <View style={styles.avatarCropBack} />
+          </View>
+
+          <View style={styles.avatarCropStage}>
+            <View style={styles.avatarCropBox} {...cropPanResponder.panHandlers}>
+              <Image
+                source={{ uri: candidateAvatar.uri }}
+                style={[
+                  styles.avatarCropImage,
+                  {
+                    height: candidateAvatar.height * Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height),
+                    transform: [{ translateX: cropTransform.x }, { translateY: cropTransform.y }, { scale: cropTransform.scale }],
+                    width: candidateAvatar.width * Math.max(avatarCropSize / candidateAvatar.width, avatarCropSize / candidateAvatar.height),
+                  },
+                ]}
+              />
+              <View pointerEvents="none" style={styles.avatarCropCircle} />
+            </View>
+          </View>
+
+          <View style={styles.avatarCropFooter}>
+            <Pressable onPress={chooseAvatar} style={styles.avatarCropSecondaryButton}>
+              <Text style={styles.avatarCropSecondaryText}>重新选择</Text>
+            </Pressable>
+            <Pressable onPress={confirmAvatarCrop} style={[styles.avatarCropDoneButton, isCroppingAvatar && styles.disabledButton]}>
+              <Text style={styles.avatarCropDoneText}>{isCroppingAvatar ? "处理中..." : "完成"}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.dialogOverlay}>
         <View style={styles.profileDialogBox}>
           <View style={styles.profileDialogHeader}>
             <View>
-              <Text style={styles.dialogTitleLeft}>{candidateAvatarUri ? "确认头像" : "编辑个人资料"}</Text>
-              <Text style={styles.dialogSub}>{candidateAvatarUri ? "确认后会回到资料编辑页" : "只保存在本机，可随时修改"}</Text>
+              <Text style={styles.dialogTitleLeft}>编辑个人资料</Text>
+              <Text style={styles.dialogSub}>只保存在本机，可随时修改</Text>
             </View>
             <Pressable hitSlop={8} onPress={onClose} style={styles.dialogCloseButton}>
               <X color={colors.muted} size={18} strokeWidth={2.4} />
             </Pressable>
           </View>
 
-          {candidateAvatarUri ? (
-            <>
-              <View style={styles.avatarConfirmArea}>
-                <Image source={{ uri: candidateAvatarUri }} style={styles.avatarConfirmImage} />
-              </View>
-              <Text style={styles.avatarConfirmHint}>请确认头像在圆形区域内显示自然</Text>
-              <View style={styles.dialogButtons}>
-                <Pressable onPress={chooseAvatar} style={styles.cancelButton}>
-                  <Text style={styles.cancelText}>重新选择</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setAvatarUri(candidateAvatarUri);
-                    setCandidateAvatarUri(null);
-                  }}
-                  style={styles.saveProfileButton}
-                >
-                  <Text style={styles.saveProfileText}>确定使用</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : (
-            <>
               <View style={styles.avatarPreviewRow}>
                 <Pressable onPress={chooseAvatar} style={styles.avatarLarge}>
                   {avatarUri ? <Image source={{ uri: avatarUri }} style={styles.avatarLargeImage} /> : <UserRound color={colors.surfacePure} size={36} strokeWidth={2.2} />}
@@ -431,10 +625,9 @@ function ProfileEditorDialog({
                   <Text style={styles.saveProfileText}>保存资料</Text>
                 </Pressable>
               </View>
-            </>
-          )}
         </View>
       </View>
+      )}
     </Modal>
   );
 }
@@ -812,6 +1005,79 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     padding: spacing.xl,
     width: 280,
+  },
+  avatarCropScreen: {
+    backgroundColor: "#000000",
+    flex: 1,
+  },
+  avatarCropHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingTop: 54,
+  },
+  avatarCropBack: {
+    alignItems: "center",
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  avatarCropTitle: {
+    color: colors.surfacePure,
+    fontSize: 22,
+    fontWeight: "700",
+  },
+  avatarCropStage: {
+    alignItems: "center",
+    flex: 1,
+    justifyContent: "center",
+  },
+  avatarCropBox: {
+    alignItems: "center",
+    height: avatarCropSize,
+    justifyContent: "center",
+    overflow: "visible",
+    width: avatarCropSize,
+  },
+  avatarCropImage: {
+    position: "absolute",
+  },
+  avatarCropCircle: {
+    borderColor: "rgba(255,255,255,0.9)",
+    borderRadius: avatarCropSize / 2,
+    borderWidth: 1.5,
+    height: avatarCropSize,
+    width: avatarCropSize,
+  },
+  avatarCropFooter: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingBottom: 48,
+    paddingHorizontal: 24,
+  },
+  avatarCropSecondaryButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  avatarCropSecondaryText: {
+    color: colors.surfacePure,
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  avatarCropDoneButton: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 22,
+    minWidth: 92,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+  },
+  avatarCropDoneText: {
+    color: colors.surfacePure,
+    fontSize: 16,
+    fontWeight: "800",
   },
   profileDialogBox: {
     backgroundColor: colors.surface,
