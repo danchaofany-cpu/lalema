@@ -3,14 +3,19 @@ import { Platform } from "react-native";
 
 export type UserProfile = {
   avatarUri: string | null;
+  builtinAvatarId: BuiltinAvatarId | null;
   displayName: string;
 };
+
+export type BuiltinAvatarId = "blue" | "green" | "orange" | "pink" | "purple" | "yellow";
 
 const DATABASE_NAME = "lalema.db";
 const PROFILE_KEY = "userProfile";
 const WEB_STORAGE_KEY = "lalema:user-profile";
+const builtinAvatarIds: BuiltinAvatarId[] = ["blue", "pink", "yellow", "purple", "green", "orange"];
 const defaultProfile: UserProfile = {
   avatarUri: null,
+  builtinAvatarId: "blue",
   displayName: "匿名设备档案",
 };
 
@@ -86,9 +91,12 @@ export const saveUserProfile = async (profile: UserProfile): Promise<UserProfile
 const normalizeProfile = (profile: Partial<UserProfile>): UserProfile => {
   const displayName = profile.displayName?.trim().slice(0, 16) || defaultProfile.displayName;
   const avatarUri = typeof profile.avatarUri === "string" && profile.avatarUri.trim() ? profile.avatarUri.trim() : null;
+  const builtinAvatarId =
+    !avatarUri && builtinAvatarIds.includes(profile.builtinAvatarId as BuiltinAvatarId) ? (profile.builtinAvatarId as BuiltinAvatarId) : avatarUri ? null : defaultProfile.builtinAvatarId;
 
   return {
     avatarUri,
+    builtinAvatarId,
     displayName,
   };
 };

@@ -1,13 +1,13 @@
 import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
-import { Camera, ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, UserRound, X } from "lucide-react-native";
+import { Camera, ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, X } from "lucide-react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from "react-native";
 import { fetchAppVersion, submitFeedback } from "../src/api/appClient";
-import { getUserProfile, saveUserProfile, type UserProfile } from "../src/data/userProfileRepository";
+import { getUserProfile, saveUserProfile, type BuiltinAvatarId, type UserProfile } from "../src/data/userProfileRepository";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
 
@@ -19,8 +19,22 @@ const maxAvatarScale = 4;
 
 const defaultProfile: UserProfile = {
   avatarUri: null,
+  builtinAvatarId: "blue",
   displayName: "匿名设备档案",
 };
+
+const builtinAvatars: Array<{ id: BuiltinAvatarId; label: string; source: ImageSourcePropType }> = [
+  { id: "blue", label: "蓝色", source: require("../assets/avatars/avatar-blue.png") },
+  { id: "pink", label: "粉色", source: require("../assets/avatars/avatar-pink.png") },
+  { id: "yellow", label: "黄色", source: require("../assets/avatars/avatar-yellow.png") },
+  { id: "purple", label: "紫色", source: require("../assets/avatars/avatar-purple.png") },
+  { id: "green", label: "绿色", source: require("../assets/avatars/avatar-green.png") },
+  { id: "orange", label: "橙色", source: require("../assets/avatars/avatar-orange.png") },
+];
+
+const getBuiltinAvatarSource = (id: BuiltinAvatarId | null) => builtinAvatars.find((avatar) => avatar.id === (id ?? "blue"))?.source ?? builtinAvatars[0].source;
+
+const getProfileAvatarSource = (profile: UserProfile): ImageSourcePropType => (profile.avatarUri ? { uri: profile.avatarUri } : getBuiltinAvatarSource(profile.builtinAvatarId));
 
 const persistAvatarToAppStorage = async (sourceUri: string) => {
   if (Platform.OS === "web") {
@@ -254,7 +268,7 @@ export default function ProfileScreen() {
 
         <Pressable onPress={() => setProfileDialogVisible(true)} style={({ pressed }) => [styles.profileCard, pressed && styles.profileCardPressed]}>
           <View style={styles.avatar}>
-            {profile.avatarUri ? <Image source={{ uri: profile.avatarUri }} style={styles.avatarImage} /> : <UserRound color={colors.surfacePure} size={31} strokeWidth={2.2} />}
+            <Image source={getProfileAvatarSource(profile)} style={styles.avatarImage} />
           </View>
           <View style={styles.profileCopy}>
             <Text style={styles.profileName}>{profile.displayName}</Text>
@@ -342,6 +356,7 @@ function ProfileEditorDialog({
   visible: boolean;
 }) {
   const [avatarUri, setAvatarUri] = useState<string | null>(profile.avatarUri);
+  const [builtinAvatarId, setBuiltinAvatarId] = useState<BuiltinAvatarId | null>(profile.builtinAvatarId);
   const [candidateAvatar, setCandidateAvatar] = useState<{ height: number; uri: string; width: number } | null>(null);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [error, setError] = useState("");
@@ -366,6 +381,7 @@ function ProfileEditorDialog({
   useEffect(() => {
     if (visible) {
       setAvatarUri(profile.avatarUri);
+      setBuiltinAvatarId(profile.builtinAvatarId);
       candidateAvatarRef.current = null;
       setCandidateAvatar(null);
       setDisplayName(profile.displayName);
@@ -373,7 +389,7 @@ function ProfileEditorDialog({
       setIsSavingProfile(false);
       updateCropTransform({ scale: 1, x: 0, y: 0 });
     }
-  }, [profile.avatarUri, profile.displayName, visible]);
+  }, [profile.avatarUri, profile.builtinAvatarId, profile.displayName, visible]);
 
   const getBoundedCropTransform = (nextTransform: { scale: number; x: number; y: number }) => {
     const currentCandidate = candidateAvatarRef.current;
@@ -518,6 +534,7 @@ function ProfileEditorDialog({
       );
       const croppedUri = Platform.OS === "web" && cropped.base64 ? `data:image/jpeg;base64,${cropped.base64}` : cropped.uri;
       setAvatarUri(await persistAvatarToAppStorage(croppedUri));
+      setBuiltinAvatarId(null);
       candidateAvatarRef.current = null;
       setCandidateAvatar(null);
       updateCropTransform({ scale: 1, x: 0, y: 0 });
@@ -535,7 +552,7 @@ function ProfileEditorDialog({
 
     setError("");
     setIsSavingProfile(true);
-    const saved = await onSave({ avatarUri, displayName });
+    const saved = await onSave({ avatarUri, builtinAvatarId, displayName });
     setIsSavingProfile(false);
     if (!saved) {
       setError("保存失败，请稍后再试。");
@@ -602,7 +619,7 @@ function ProfileEditorDialog({
 
               <View style={styles.avatarPreviewRow}>
                 <Pressable onPress={chooseAvatar} style={styles.avatarLarge}>
-                  {avatarUri ? <Image source={{ uri: avatarUri }} style={styles.avatarLargeImage} /> : <UserRound color={colors.surfacePure} size={36} strokeWidth={2.2} />}
+                  <Image source={avatarUri ? { uri: avatarUri } : getBuiltinAvatarSource(builtinAvatarId)} style={styles.avatarLargeImage} />
                   <View style={styles.avatarCameraBadge}>
                     <Camera color={colors.surfacePure} size={14} strokeWidth={2.4} />
                   </View>
@@ -611,6 +628,26 @@ function ProfileEditorDialog({
                   <Text style={styles.previewName}>{displayName.trim() || defaultProfile.displayName}</Text>
                   <Text style={styles.previewDesc}>点击头像从相册选择照片</Text>
                 </View>
+              </View>
+
+              <Text style={styles.inputLabel}>推荐头像</Text>
+              <View style={styles.builtinAvatarGrid}>
+                {builtinAvatars.map((avatar) => {
+                  const selected = !avatarUri && builtinAvatarId === avatar.id;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={avatar.id}
+                      onPress={() => {
+                        setAvatarUri(null);
+                        setBuiltinAvatarId(avatar.id);
+                      }}
+                      style={[styles.builtinAvatarOption, selected && styles.builtinAvatarOptionActive]}
+                    >
+                      <Image source={avatar.source} style={styles.builtinAvatarImage} />
+                    </Pressable>
+                  );
+                })}
               </View>
 
               <Text style={styles.inputLabel}>昵称</Text>
@@ -628,8 +665,14 @@ function ProfileEditorDialog({
                 <Text style={styles.avatarPickText}>{avatarUri ? "重新选择头像" : "从相册选择头像"}</Text>
               </Pressable>
               {avatarUri ? (
-                <Pressable onPress={() => setAvatarUri(null)} style={styles.avatarRemoveButton}>
-                  <Text style={styles.avatarRemoveText}>移除当前头像</Text>
+                <Pressable
+                  onPress={() => {
+                    setAvatarUri(null);
+                    setBuiltinAvatarId("blue");
+                  }}
+                  style={styles.avatarRemoveButton}
+                >
+                  <Text style={styles.avatarRemoveText}>恢复默认蓝色头像</Text>
                 </Pressable>
               ) : null}
               {error ? <Text style={styles.profileErrorText}>{error}</Text> : null}
@@ -1208,9 +1251,34 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     color: colors.text,
     fontSize: 16,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: 14,
+  },
+  builtinAvatarGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  builtinAvatarOption: {
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderColor: "transparent",
+    borderRadius: 18,
+    borderWidth: 2,
+    height: 54,
+    justifyContent: "center",
+    width: 54,
+  },
+  builtinAvatarOptionActive: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
+  },
+  builtinAvatarImage: {
+    borderRadius: 20,
+    height: 40,
+    width: 40,
   },
   avatarPickButton: {
     alignItems: "center",
