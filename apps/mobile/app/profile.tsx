@@ -5,7 +5,7 @@ import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from "react-native";
+import { Animated, Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type ImageSourcePropType } from "react-native";
 import { fetchAppVersion, submitFeedback } from "../src/api/appClient";
 import { getUserProfile, saveUserProfile, type BuiltinAvatarId, type UserProfile } from "../src/data/userProfileRepository";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -385,6 +385,7 @@ function ProfileEditorDialog({
     scale: 1,
     touchX: 0,
     touchY: 0,
+    touchCount: 0,
     x: 0,
     y: 0,
   });
@@ -431,50 +432,76 @@ function ProfileEditorDialog({
     setCropTransform(bounded);
   };
 
-  const cropPanResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: (event) => {
-        const touches = event.nativeEvent.touches;
-        const center = getTouchCenter(touches);
-        gestureStartRef.current = {
-          distance: getTouchDistance(touches),
-          scale: cropTransformRef.current.scale,
-          touchX: center.x,
-          touchY: center.y,
-          x: cropTransformRef.current.x,
-          y: cropTransformRef.current.y,
-        };
-      },
-      onPanResponderMove: (event, gestureState) => {
-        const touches = event.nativeEvent.touches;
+  const startCropGesture = (touches: Array<{ pageX: number; pageY: number }>) => {
+    const center = getTouchCenter(touches);
+    gestureStartRef.current = {
+      distance: getTouchDistance(touches),
+      scale: cropTransformRef.current.scale,
+      touchX: center.x,
+      touchY: center.y,
+      touchCount: touches.length,
+      x: cropTransformRef.current.x,
+      y: cropTransformRef.current.y,
+    };
+  };
 
-        if (touches.length >= 2) {
-          const center = getTouchCenter(touches);
-          const nextScale =
-            gestureStartRef.current.distance > 0
-              ? gestureStartRef.current.scale * (getTouchDistance(touches) / gestureStartRef.current.distance)
-              : cropTransformRef.current.scale;
-          updateCropTransform({
-            scale: nextScale,
-            x: gestureStartRef.current.x + center.x - gestureStartRef.current.touchX,
-            y: gestureStartRef.current.y + center.y - gestureStartRef.current.touchY,
-          });
-          return;
-        }
+  const moveCropGesture = (touches: Array<{ pageX: number; pageY: number }>) => {
+    if (touches.length === 0) {
+      return;
+    }
 
-        updateCropTransform({
-          scale: cropTransformRef.current.scale,
-          x: gestureStartRef.current.x + gestureState.dx,
-          y: gestureStartRef.current.y + gestureState.dy,
-        });
-      },
-      onPanResponderRelease: () => {
-        updateCropTransform(cropTransformRef.current);
-      },
-    }),
-  ).current;
+    if (touches.length >= 2) {
+      const center = getTouchCenter(touches);
+      const distance = getTouchDistance(touches);
+
+      if (gestureStartRef.current.touchCount < 2 || gestureStartRef.current.distance <= 0) {
+        startCropGesture(touches);
+      }
+
+      const nextScale =
+        gestureStartRef.current.distance > 0 ? gestureStartRef.current.scale * (distance / gestureStartRef.current.distance) : cropTransformRef.current.scale;
+      updateCropTransform({
+        scale: nextScale,
+        x: gestureStartRef.current.x + center.x - gestureStartRef.current.touchX,
+        y: gestureStartRef.current.y + center.y - gestureStartRef.current.touchY,
+      });
+      return;
+    }
+
+    const [touch] = touches;
+    if (gestureStartRef.current.touchCount !== 1) {
+      startCropGesture(touches);
+    }
+
+    updateCropTransform({
+      scale: cropTransformRef.current.scale,
+      x: gestureStartRef.current.x + touch.pageX - gestureStartRef.current.touchX,
+      y: gestureStartRef.current.y + touch.pageY - gestureStartRef.current.touchY,
+    });
+  };
+
+  const endCropGesture = (touches: Array<{ pageX: number; pageY: number }>) => {
+    if (touches.length > 0) {
+      startCropGesture(touches);
+      return;
+    }
+
+    gestureStartRef.current.touchCount = 0;
+    gestureStartRef.current.distance = 0;
+    updateCropTransform(cropTransformRef.current);
+  };
+
+  const handleCropTouchStart = (event: GestureResponderEvent) => {
+    startCropGesture(event.nativeEvent.touches);
+  };
+
+  const handleCropTouchMove = (event: GestureResponderEvent) => {
+    moveCropGesture(event.nativeEvent.touches);
+  };
+
+  const handleCropTouchEnd = (event: GestureResponderEvent) => {
+    endCropGesture(event.nativeEvent.touches);
+  };
 
   const chooseAvatar = async () => {
     setError("");
@@ -607,8 +634,14 @@ function ProfileEditorDialog({
             <View style={styles.avatarCropBack} />
           </View>
 
-          <View style={styles.avatarCropStage}>
-            <View style={styles.avatarCropBox} {...cropPanResponder.panHandlers}>
+          <View
+            onTouchCancel={handleCropTouchEnd}
+            onTouchEnd={handleCropTouchEnd}
+            onTouchMove={handleCropTouchMove}
+            onTouchStart={handleCropTouchStart}
+            style={styles.avatarCropStage}
+          >
+            <View style={styles.avatarCropBox}>
               <Image
                 source={{ uri: candidateAvatar.uri }}
                 style={[styles.avatarCropImage, styles.avatarCropImageDimmed, cropImageStyle]}
