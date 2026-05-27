@@ -92,6 +92,17 @@ npm run api
 
 拍照上传默认只在内存中分析，不落盘保存。只有显式设置 `VISION_SAVE_UPLOADS=true` 时，API 才会把上传图片写到 `runtime/uploads`。
 
+检查更新和反馈支持由后端提供：
+
+```bash
+APP_LATEST_VERSION=0.1.0 \
+APP_UPDATE_NOTES="优化拍照识别|修复反馈提交" \
+FEEDBACK_FILE=runtime/feedback.json \
+npm run api
+```
+
+移动端“检查更新”会请求 `/app/version`；“反馈与支持”会提交到 `/app/feedback`，默认保存到 `runtime/feedback.json`。
+
 启动 Admin 开发后台：
 
 ```bash

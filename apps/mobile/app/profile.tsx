@@ -3,10 +3,13 @@ import { ChevronLeft, ChevronRight, Download, FileText, LockKeyhole, Sparkles, T
 import type { ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
 import { Animated, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { fetchAppVersion, submitFeedback } from "../src/api/appClient";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
 
 type SubPageId = "export" | "privacy" | "ai" | "feedback" | null;
+
+const appVersion = "0.1.0";
 
 const pageTitles: Record<Exclude<SubPageId, null>, string> = {
   ai: "AI 识别说明",
@@ -23,6 +26,8 @@ export default function ProfileScreen() {
   const clearAllRecords = useRecordsStore((state) => state.clearAllRecords);
   const [subPage, setSubPage] = useState<SubPageId>(null);
   const [dialogVisible, setDialogVisible] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [toast, setToast] = useState("");
   const slide = useRef(new Animated.Value(390)).current;
   const toastAnim = useRef(new Animated.Value(0)).current;
@@ -99,6 +104,56 @@ export default function ProfileScreen() {
     showToast("数据已清空");
   };
 
+  const checkUpdate = async () => {
+    if (isCheckingUpdate) {
+      return;
+    }
+    setIsCheckingUpdate(true);
+    try {
+      const result = await fetchAppVersion(appVersion);
+      if (result.forceUpdate) {
+        showToast(`${result.title}：请更新到 ${result.latestVersion}`);
+      } else if (result.updateAvailable) {
+        showToast(`${result.title}：最新版本 ${result.latestVersion}`);
+      } else {
+        showToast(`当前已是最新的 v${result.currentVersion} 版本`);
+      }
+    } catch {
+      showToast("暂时无法检查更新，请稍后再试");
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
+  const sendFeedback = async (message: string, contact?: string) => {
+    if (isSubmittingFeedback) {
+      return;
+    }
+    const trimmed = message.trim();
+    if (!trimmed) {
+      showToast("先写一点反馈内容吧");
+      return;
+    }
+
+    setIsSubmittingFeedback(true);
+    try {
+      await submitFeedback({
+        appVersion,
+        contact,
+        deviceId,
+        message: trimmed,
+        page: "profile",
+        platform: Platform.OS,
+      });
+      showToast("反馈已收到，谢谢你");
+      setTimeout(closeSubPage, 650);
+    } catch {
+      showToast("反馈提交失败，请稍后再试");
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
+
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.screen} showsVerticalScrollIndicator={false}>
@@ -128,7 +183,7 @@ export default function ProfileScreen() {
 
         <SectionTitle title="其他" />
         <View style={styles.settingsGroup}>
-          <SettingItem title="检查更新" rightText="v1.0.0" onPress={() => showToast("当前已是最新的 v1.0.0 版本")} />
+          <SettingItem title="检查更新" rightText={isCheckingUpdate ? "检查中" : `v${appVersion}`} onPress={checkUpdate} />
           <SettingItem title="反馈与支持" onPress={() => openSubPage("feedback")} />
           <SettingItem danger icon={<Trash2 color={colors.danger} size={20} />} title="清空本地数据" onPress={() => setDialogVisible(true)} last />
         </View>
@@ -148,7 +203,7 @@ export default function ProfileScreen() {
             {subPage === "export" ? <ExportContent onExportCsv={exportCsv} onExportJson={exportJson} /> : null}
             {subPage === "privacy" ? <PrivacyContent /> : null}
             {subPage === "ai" ? <AiContent /> : null}
-            {subPage === "feedback" ? <FeedbackContent onSubmit={() => { showToast("感谢你的反馈！"); setTimeout(closeSubPage, 600); }} /> : null}
+            {subPage === "feedback" ? <FeedbackContent isSubmitting={isSubmittingFeedback} onSubmit={sendFeedback} /> : null}
           </ScrollView>
         </Animated.View>
       ) : null}
@@ -240,10 +295,15 @@ function AiContent() {
   );
 }
 
-function FeedbackContent({ onSubmit }: { onSubmit: () => void }) {
+function FeedbackContent({ isSubmitting, onSubmit }: { isSubmitting: boolean; onSubmit: (message: string, contact?: string) => void }) {
+  const [contact, setContact] = useState("");
   const [value, setValue] = useState("");
   return (
     <>
+      <View style={styles.docCard}>
+        <Text style={styles.docTitle}>告诉我们哪里不好用</Text>
+        <Text style={styles.docText}>反馈会提交到服务端，帮助我们优先修复记录、拍照识别、趋势和导出问题。不要发送敏感照片。</Text>
+      </View>
       <TextInput
         multiline
         onChangeText={setValue}
@@ -252,8 +312,17 @@ function FeedbackContent({ onSubmit }: { onSubmit: () => void }) {
         style={styles.feedbackInput}
         value={value}
       />
-      <Pressable onPress={onSubmit} style={styles.primaryButton}>
-        <Text style={styles.primaryButtonText}>发送反馈</Text>
+      <TextInput
+        autoCapitalize="none"
+        keyboardType="email-address"
+        onChangeText={setContact}
+        placeholder="联系方式（选填，邮箱或微信）"
+        placeholderTextColor={colors.subtle}
+        style={styles.contactInput}
+        value={contact}
+      />
+      <Pressable onPress={() => onSubmit(value, contact)} style={[styles.primaryButton, isSubmitting && styles.disabledButton]}>
+        <Text style={styles.primaryButtonText}>{isSubmitting ? "发送中..." : "发送反馈"}</Text>
       </Pressable>
     </>
   );
@@ -478,9 +547,21 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     color: colors.text,
     fontSize: 15,
+    marginTop: spacing.lg,
     minHeight: 160,
     padding: spacing.lg,
     textAlignVertical: "top",
+  },
+  contactInput: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    color: colors.text,
+    fontSize: 15,
+    marginTop: spacing.md,
+    padding: spacing.lg,
+  },
+  disabledButton: {
+    opacity: 0.55,
   },
   toast: {
     alignSelf: "center",
