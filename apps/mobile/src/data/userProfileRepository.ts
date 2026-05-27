@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import { Platform } from "react-native";
 
 export type UserProfile = {
   avatarUri: string | null;
@@ -7,6 +8,7 @@ export type UserProfile = {
 
 const DATABASE_NAME = "lalema.db";
 const PROFILE_KEY = "userProfile";
+const WEB_STORAGE_KEY = "lalema:user-profile";
 const defaultProfile: UserProfile = {
   avatarUri: null,
   displayName: "匿名设备档案",
@@ -31,14 +33,21 @@ const initializeSettings = async () => {
 };
 
 export const getUserProfile = async (): Promise<UserProfile> => {
-  await initializeSettings();
-  const database = await getDatabase();
-  const existing = await database.getFirstAsync<{ value: string }>("SELECT value FROM app_settings WHERE key = ?", PROFILE_KEY);
-  if (!existing?.value) {
-    return defaultProfile;
-  }
-
   try {
+    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem(WEB_STORAGE_KEY);
+      if (stored) {
+        return normalizeProfile(JSON.parse(stored) as Partial<UserProfile>);
+      }
+    }
+
+    await initializeSettings();
+    const database = await getDatabase();
+    const existing = await database.getFirstAsync<{ value: string }>("SELECT value FROM app_settings WHERE key = ?", PROFILE_KEY);
+    if (!existing?.value) {
+      return defaultProfile;
+    }
+
     const parsed = JSON.parse(existing.value) as Partial<UserProfile>;
     return normalizeProfile(parsed);
   } catch {
@@ -48,16 +57,29 @@ export const getUserProfile = async (): Promise<UserProfile> => {
 
 export const saveUserProfile = async (profile: UserProfile): Promise<UserProfile> => {
   const normalized = normalizeProfile(profile);
-  await initializeSettings();
-  const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO app_settings (key, value, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    PROFILE_KEY,
-    JSON.stringify(normalized),
-    new Date().toISOString(),
-  );
+  const payload = JSON.stringify(normalized);
+
+  if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+    localStorage.setItem(WEB_STORAGE_KEY, payload);
+  }
+
+  try {
+    await initializeSettings();
+    const database = await getDatabase();
+    await database.runAsync(
+      `INSERT INTO app_settings (key, value, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      PROFILE_KEY,
+      payload,
+      new Date().toISOString(),
+    );
+  } catch (error) {
+    if (Platform.OS !== "web") {
+      throw error;
+    }
+  }
+
   return normalized;
 };
 

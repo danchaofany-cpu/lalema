@@ -185,8 +185,10 @@ export default function ProfileScreen() {
       setProfile(savedProfile);
       setProfileDialogVisible(false);
       showToast("个人资料已保存");
+      return true;
     } catch {
       showToast("保存失败，请稍后再试");
+      return false;
     }
   };
 
@@ -320,9 +322,7 @@ export default function ProfileScreen() {
 
       <ProfileEditorDialog
         onClose={() => setProfileDialogVisible(false)}
-        onSave={(nextProfile) => {
-          void updateProfile(nextProfile);
-        }}
+        onSave={updateProfile}
         profile={profile}
         visible={profileDialogVisible}
       />
@@ -337,7 +337,7 @@ function ProfileEditorDialog({
   visible,
 }: {
   onClose: () => void;
-  onSave: (profile: UserProfile) => void;
+  onSave: (profile: UserProfile) => Promise<boolean>;
   profile: UserProfile;
   visible: boolean;
 }) {
@@ -346,6 +346,7 @@ function ProfileEditorDialog({
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [error, setError] = useState("");
   const [isCroppingAvatar, setIsCroppingAvatar] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [cropTransform, setCropTransform] = useState({ scale: 1, x: 0, y: 0 });
   const candidateAvatarRef = useRef(candidateAvatar);
   const cropTransformRef = useRef(cropTransform);
@@ -369,6 +370,7 @@ function ProfileEditorDialog({
       setCandidateAvatar(null);
       setDisplayName(profile.displayName);
       setError("");
+      setIsSavingProfile(false);
       updateCropTransform({ scale: 1, x: 0, y: 0 });
     }
   }, [profile.avatarUri, profile.displayName, visible]);
@@ -512,9 +514,10 @@ function ProfileEditorDialog({
             },
           },
         ],
-        { compress: 0.88, format: SaveFormat.JPEG },
+        { base64: Platform.OS === "web", compress: 0.88, format: SaveFormat.JPEG },
       );
-      setAvatarUri(await persistAvatarToAppStorage(cropped.uri));
+      const croppedUri = Platform.OS === "web" && cropped.base64 ? `data:image/jpeg;base64,${cropped.base64}` : cropped.uri;
+      setAvatarUri(await persistAvatarToAppStorage(croppedUri));
       candidateAvatarRef.current = null;
       setCandidateAvatar(null);
       updateCropTransform({ scale: 1, x: 0, y: 0 });
@@ -522,6 +525,20 @@ function ProfileEditorDialog({
       setError("头像裁剪失败，请重新选择一次。");
     } finally {
       setIsCroppingAvatar(false);
+    }
+  };
+
+  const saveProfile = async () => {
+    if (isSavingProfile) {
+      return;
+    }
+
+    setError("");
+    setIsSavingProfile(true);
+    const saved = await onSave({ avatarUri, displayName });
+    setIsSavingProfile(false);
+    if (!saved) {
+      setError("保存失败，请稍后再试。");
     }
   };
 
@@ -621,8 +638,8 @@ function ProfileEditorDialog({
                 <Pressable onPress={onClose} style={styles.cancelButton}>
                   <Text style={styles.cancelText}>取消</Text>
                 </Pressable>
-                <Pressable onPress={() => onSave({ avatarUri, displayName })} style={styles.saveProfileButton}>
-                  <Text style={styles.saveProfileText}>保存资料</Text>
+                <Pressable onPress={saveProfile} style={[styles.saveProfileButton, isSavingProfile && styles.disabledButton]}>
+                  <Text style={styles.saveProfileText}>{isSavingProfile ? "保存中..." : "保存资料"}</Text>
                 </Pressable>
               </View>
         </View>
