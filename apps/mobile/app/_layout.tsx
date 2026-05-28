@@ -2,6 +2,7 @@ import { Tabs, usePathname } from "expo-router";
 import { ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
+import { ProcessingOverlay } from "../src/components/ProcessingOverlay";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors } from "../src/theme";
 
@@ -79,29 +80,35 @@ export default function Layout() {
   }
 
   return (
-    <Tabs
-      tabBar={(props) => <PrototypeTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: "今日" }} />
-      <Tabs.Screen name="trends" options={{ title: "趋势" }} />
-      <Tabs.Screen name="profile" options={{ title: "我的" }} />
-      <Tabs.Screen name="knowledge" options={{ href: null }} />
-      <Tabs.Screen name="record" options={{ href: null }} />
-      <Tabs.Screen name="history" options={{ href: null }} />
-      <Tabs.Screen name="records/[id]" options={{ href: null }} />
-      <Tabs.Screen name="privacy" options={{ href: null }} />
-      <Tabs.Screen name="ai-info" options={{ href: null }} />
-      <Tabs.Screen name="about" options={{ href: null }} />
-      <Tabs.Screen name="reminder-info" options={{ href: null }} />
-      <Tabs.Screen name="support" options={{ href: null }} />
-    </Tabs>
+    <View style={styles.root}>
+      <Tabs
+        tabBar={(props) => <PrototypeTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+        }}
+      >
+        <Tabs.Screen name="index" options={{ title: "今日" }} />
+        <Tabs.Screen name="trends" options={{ title: "趋势" }} />
+        <Tabs.Screen name="profile" options={{ title: "我的" }} />
+        <Tabs.Screen name="knowledge" options={{ href: null }} />
+        <Tabs.Screen name="record" options={{ href: null }} />
+        <Tabs.Screen name="history" options={{ href: null }} />
+        <Tabs.Screen name="records/[id]" options={{ href: null }} />
+        <Tabs.Screen name="privacy" options={{ href: null }} />
+        <Tabs.Screen name="ai-info" options={{ href: null }} />
+        <Tabs.Screen name="about" options={{ href: null }} />
+        <Tabs.Screen name="reminder-info" options={{ href: null }} />
+        <Tabs.Screen name="support" options={{ href: null }} />
+      </Tabs>
+      <ProcessingOverlay />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   loading: {
     alignItems: "center",
     backgroundColor: colors.background,
