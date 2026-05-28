@@ -1,7 +1,7 @@
 import type { BristolType, HabitTag, StoolTendency } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Check, ChevronLeft, Trash2 } from "lucide-react-native";
+import { Check, ChevronLeft, Glasses, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Alert, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Screen } from "../../src/components/Screen";
@@ -25,6 +25,7 @@ export default function RecordDetailScreen() {
   const [tendency, setTendency] = useState<StoolTendency>(initial?.tendency ?? "正常");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [habits, setHabits] = useState<HabitTag[]>(initial?.habits ?? []);
+  const [photoRevealed, setPhotoRevealed] = useState(false);
   const goBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -100,7 +101,24 @@ export default function RecordDetailScreen() {
       {record.inputType === "photo" && record.photoLocalUri ? (
         <View style={styles.card}>
           <Text style={styles.label}>本地照片</Text>
-          <Image source={{ uri: record.photoLocalUri }} style={styles.preview} />
+          <Pressable
+            accessibilityLabel="长按查看真实图片"
+            accessibilityRole="button"
+            delayLongPress={180}
+            onLongPress={() => setPhotoRevealed(true)}
+            onPressOut={() => setPhotoRevealed(false)}
+            style={styles.previewWrap}
+          >
+            <Image blurRadius={photoRevealed ? 0 : 18} source={{ uri: record.photoLocalUri }} style={styles.preview} />
+            {!photoRevealed ? (
+              <View style={styles.previewPrivacyOverlay}>
+                <View style={styles.previewPrivacyIcon}>
+                  <Glasses color={colors.surfacePure} size={28} strokeWidth={2.4} />
+                </View>
+                <Text style={styles.previewPrivacyText}>长按查看真实图片</Text>
+              </View>
+            ) : null}
+          </Pressable>
           <Text style={styles.subtitle}>
             {record.photoRetention === "keep_for_history" ? "已选择保留到历史。" : "此记录未选择长期保留原图。"}
           </Text>
@@ -314,11 +332,37 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
   },
-  preview: {
+  previewWrap: {
     aspectRatio: 1,
     backgroundColor: colors.border,
     borderRadius: 18,
+    overflow: "hidden",
+    position: "relative",
     width: "100%",
+  },
+  preview: {
+    height: "100%",
+    width: "100%",
+  },
+  previewPrivacyOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.3)",
+    gap: spacing.sm,
+    justifyContent: "center",
+  },
+  previewPrivacyIcon: {
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.46)",
+    borderRadius: 28,
+    height: 56,
+    justifyContent: "center",
+    width: 56,
+  },
+  previewPrivacyText: {
+    color: colors.surfacePure,
+    fontSize: 12,
+    fontWeight: "800",
   },
   aiCard: {
     backgroundColor: colors.primaryMuted,

@@ -1,6 +1,6 @@
 import type { BristolType, HabitTag, StoolTendency, VisionAnalyzeResult } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
-import { Check } from "lucide-react-native";
+import { AlertTriangle, Check } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { BottomSheetModal } from "./BottomSheetModal";
@@ -52,6 +52,20 @@ const matchColorOption = (label?: string) => {
   return colorOptions.find((item) => label.includes(item.label) || item.label.includes(label)) ?? colorOptions[0];
 };
 
+const needsManualReview = (result: VisionAnalyzeResult | null) => {
+  if (!result) {
+    return true;
+  }
+
+  const explanation = result.explanation.toLowerCase();
+  return result.confidence < 0.35
+    || result.color.includes("待确认")
+    || result.warnings.length > 0
+    || explanation.includes("无法识别")
+    || explanation.includes("不可用")
+    || explanation.includes("手动确认");
+};
+
 export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, photoLocalUri = null, visionResult = null, visible }: RecordSheetProps) {
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
   const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
@@ -59,16 +73,17 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
   const [color, setColor] = useState(colorOptions[0]);
   const [habits, setHabits] = useState<HabitTag[]>([]);
   const [notes, setNotes] = useState("");
+  const aiNeedsManualReview = aiPrefill && needsManualReview(visionResult);
 
   useEffect(() => {
     if (!visible) {
       return;
     }
-    setBristolType(visionResult?.bristolType ?? 4);
-    setColor(matchColorOption(visionResult?.color));
+    setBristolType(aiPrefill && !needsManualReview(visionResult) ? visionResult?.bristolType ?? 4 : 4);
+    setColor(aiPrefill && !needsManualReview(visionResult) ? matchColorOption(visionResult?.color) : colorOptions[0]);
     setHabits([]);
     setNotes(durationSeconds ? `计时 ${formatDuration(durationSeconds)}` : "");
-  }, [durationSeconds, visible, visionResult]);
+  }, [aiPrefill, durationSeconds, visible, visionResult]);
 
   const selectedMeta = bristolMeta[bristolType];
   const tendency = BRISTOL_TYPES.find((item) => item.value === bristolType)?.tendency ?? "正常";
@@ -90,8 +105,10 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
     if (aiPrefill) {
       addPhotoRecord({
         ...payload,
-        aiExplanation: visionResult?.explanation ?? "AI 已根据照片预填 Bristol 类型、颜色和状态，请以你的确认结果为准。",
-        confidence: visionResult?.confidence ?? 0.68,
+        aiExplanation: aiNeedsManualReview
+          ? visionResult?.explanation ?? "AI 未能可靠识别这张照片，记录由你手动确认后保存。"
+          : visionResult?.explanation ?? "AI 已根据照片预填 Bristol 类型、颜色和状态，请以你的确认结果为准。",
+        confidence: visionResult?.confidence ?? 0,
         photoLocalUri: photoLocalUri ?? "ai-prefill://temporary-photo",
         photoRemoteKey: visionResult?.photoRemoteKey ?? null,
         photoRetention: "delete_after_analysis",
@@ -107,9 +124,15 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
     <BottomSheetModal onClose={onClose} sheetStyle={styles.sheet} visible={visible}>
         <View style={styles.handle} />
         {aiPrefill ? (
-          <View style={styles.aiBanner}>
-            <Check color={colors.primary} size={16} strokeWidth={2.6} />
-            <Text style={styles.aiBannerText}>识别完成，保存前请核对</Text>
+          <View style={[styles.aiBanner, aiNeedsManualReview && styles.aiBannerWarning]}>
+            {aiNeedsManualReview ? (
+              <AlertTriangle color={colors.danger} size={16} strokeWidth={2.6} />
+            ) : (
+              <Check color={colors.primary} size={16} strokeWidth={2.6} />
+            )}
+            <Text style={[styles.aiBannerText, aiNeedsManualReview && styles.aiBannerTextWarning]}>
+              {aiNeedsManualReview ? "未能可靠识别，请手动确认" : "识别完成，保存前请核对"}
+            </Text>
           </View>
         ) : (
           <Text style={styles.title}>记录信号</Text>
@@ -171,7 +194,9 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
 
           <View style={[styles.previewCard, { backgroundColor: selectedMeta.bg }]}>
             <Text style={[styles.previewTitle, { color: selectedMeta.color }]}>类型 {bristolType} · {selectedMeta.label}</Text>
-            <Text style={styles.previewText}>状态倾向：{tendency}。保存前你可以继续调整所有字段。</Text>
+            <Text style={styles.previewText}>
+              {aiNeedsManualReview ? "AI 没有把这张图判断为有效目标，请以手动选择为准。" : `状态倾向：${tendency}。保存前你可以继续调整所有字段。`}
+            </Text>
           </View>
 
           <Pressable onPress={save} style={styles.saveButton}>
@@ -298,10 +323,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
     padding: spacing.md,
   },
+  aiBannerWarning: {
+    backgroundColor: "#FFF4EA",
+  },
   aiBannerText: {
     color: colors.primaryDark,
     fontSize: 13,
     fontWeight: "700",
+  },
+  aiBannerTextWarning: {
+    color: colors.danger,
   },
   formGroup: {
     marginBottom: spacing.lg,

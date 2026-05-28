@@ -4,10 +4,12 @@ import { BottomSheetModal } from "./BottomSheetModal";
 import { colors, radii, spacing } from "../theme";
 
 type AiScanningSheetProps = {
+  message?: string;
+  title?: string;
   visible: boolean;
 };
 
-export function AiScanningSheet({ visible }: AiScanningSheetProps) {
+export function AiScanningSheet({ message = "正在提取图像特征，请稍候", title = "AI 分析中...", visible }: AiScanningSheetProps) {
   const scan = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -42,10 +44,10 @@ export function AiScanningSheet({ visible }: AiScanningSheetProps) {
   return (
     <BottomSheetModal dimOpacity={0.24} intensity={20} sheetStyle={styles.sheet} visible={visible}>
           <View style={styles.handle} />
-          <Text style={styles.title}>AI 分析中...</Text>
+          <Text style={styles.title}>{title}</Text>
           <View style={styles.scanner}>
             <Animated.View style={[styles.scanLine, { transform: [{ translateY }] }]} />
-            <Text style={styles.scannerText}>正在提取图像特征，请稍候</Text>
+            <Text style={styles.scannerText}>{message}</Text>
           </View>
     </BottomSheetModal>
   );

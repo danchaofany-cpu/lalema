@@ -37,6 +37,10 @@ export default function HomeScreen() {
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalyzeResult | null>(null);
+  const [scannerCopy, setScannerCopy] = useState({
+    message: "正在提取图像特征，请稍候",
+    title: "AI 分析中...",
+  });
   const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
@@ -116,6 +120,10 @@ export default function HomeScreen() {
     const recordId = `photo_${Date.now()}`;
     setSelectedPhotoUri(photoUri);
     setPhotoChoiceVisible(false);
+    setScannerCopy({
+      message: "照片已收到，正在识别内容。保存前你仍然可以手动确认。",
+      title: "正在识别照片...",
+    });
     setScannerVisible(true);
     setDepth(true);
 
@@ -161,18 +169,19 @@ export default function HomeScreen() {
       }
 
       const result = source === "camera" && Platform.OS !== "web"
-        ? await ImagePicker.launchCameraAsync({ allowsEditing: false, mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 })
-        : await ImagePicker.launchImageLibraryAsync({ allowsEditing: false, mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 });
+        ? await ImagePicker.launchCameraAsync({ allowsEditing: false, mediaTypes: "images", quality: 0.82 })
+        : await ImagePicker.launchImageLibraryAsync({ allowsEditing: false, mediaTypes: "images", quality: 0.82 });
 
       if (!result.canceled) {
         const uri = result.assets[0]?.uri;
         if (uri) {
-          void startAiFlow(uri);
+          await startAiFlow(uri);
         } else {
           setPhotoError("没有读取到照片，请重新选择，或先手动记录。");
         }
       }
     } catch {
+      setPhotoChoiceVisible(true);
       setPhotoError(source === "camera" ? "无法打开相机，请试试从相册选择。" : "无法打开相册，请稍后再试。");
     } finally {
       setIsPickingPhoto(false);
@@ -283,7 +292,7 @@ export default function HomeScreen() {
         }}
         onSelectRecord={setSelectedHistoryRecordId}
       />
-      <AiScanningSheet visible={scannerVisible} />
+      <AiScanningSheet message={scannerCopy.message} title={scannerCopy.title} visible={scannerVisible} />
       <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visionResult={visionResult} visible={recordSheetVisible} />
     </>
   );

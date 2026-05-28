@@ -1,6 +1,6 @@
 import type { BowelRecord, BristolType } from "@lalema/shared";
-import { ChevronLeft, ChevronRight, Clock3, Edit3 } from "lucide-react-native";
-import { useEffect, useRef } from "react";
+import { ChevronLeft, ChevronRight, Clock3, Edit3, Glasses } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing } from "../theme";
 import { BottomSheetModal } from "./BottomSheetModal";
@@ -129,6 +129,11 @@ function HistoryList({ onClose, onSelectRecord, records }: { records: BowelRecor
 
 function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void; onClose: () => void; onEdit?: (record: BowelRecord) => void; record: BowelRecord }) {
   const typeStyle = bristolStyle[record.bristolType];
+  const [photoRevealed, setPhotoRevealed] = useState(false);
+
+  useEffect(() => {
+    setPhotoRevealed(false);
+  }, [record.id]);
 
   return (
     <>
@@ -154,7 +159,24 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
 
         {record.inputType === "photo" && record.photoLocalUri ? (
           <View style={styles.photoCard}>
-            <Image source={{ uri: record.photoLocalUri }} style={styles.photoPreview} />
+            <Pressable
+              accessibilityLabel="长按查看真实图片"
+              accessibilityRole="button"
+              delayLongPress={180}
+              onLongPress={() => setPhotoRevealed(true)}
+              onPressOut={() => setPhotoRevealed(false)}
+              style={styles.photoPreviewWrap}
+            >
+              <Image blurRadius={photoRevealed ? 0 : 18} source={{ uri: record.photoLocalUri }} style={styles.photoPreview} />
+              {!photoRevealed ? (
+                <View style={styles.photoPrivacyOverlay}>
+                  <View style={styles.photoPrivacyIcon}>
+                    <Glasses color={colors.surfacePure} size={28} strokeWidth={2.4} />
+                  </View>
+                  <Text style={styles.photoPrivacyText}>长按查看真实图片</Text>
+                </View>
+              ) : null}
+            </Pressable>
             <Text style={styles.photoText}>{record.photoRetention === "keep_for_history" ? "已选择保留到历史。" : "此记录未选择长期保留原图。"}</Text>
           </View>
         ) : null}
@@ -657,11 +679,37 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
   },
-  photoPreview: {
+  photoPreviewWrap: {
     aspectRatio: 1.6,
     backgroundColor: colors.border,
     borderRadius: 18,
+    overflow: "hidden",
+    position: "relative",
     width: "100%",
+  },
+  photoPreview: {
+    height: "100%",
+    width: "100%",
+  },
+  photoPrivacyOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.3)",
+    gap: spacing.sm,
+    justifyContent: "center",
+  },
+  photoPrivacyIcon: {
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.46)",
+    borderRadius: 28,
+    height: 56,
+    justifyContent: "center",
+    width: 56,
+  },
+  photoPrivacyText: {
+    color: colors.surfacePure,
+    fontSize: 12,
+    fontWeight: "800",
   },
   photoText: {
     color: colors.muted,

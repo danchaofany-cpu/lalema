@@ -33,6 +33,20 @@ const persistPhotoToAppStorage = async (sourceUri: string) => {
   return targetFile.uri;
 };
 
+const needsManualReview = (result: VisionAnalyzeResult | null) => {
+  if (!result) {
+    return true;
+  }
+
+  const explanation = result.explanation.toLowerCase();
+  return result.confidence < 0.35
+    || result.color.includes("待确认")
+    || result.warnings.length > 0
+    || explanation.includes("无法识别")
+    || explanation.includes("不可用")
+    || explanation.includes("手动确认");
+};
+
 export default function RecordScreen() {
   const router = useRouter();
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
@@ -76,7 +90,7 @@ export default function RecordScreen() {
       const result = await ImagePicker.launchCameraAsync({
         allowsEditing: false,
         quality: 0.8,
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: "images",
       });
 
       if (!result.canceled) {
@@ -106,7 +120,7 @@ export default function RecordScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         allowsEditing: false,
         quality: 0.8,
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: "images",
       });
 
       if (!result.canceled) {
@@ -140,12 +154,16 @@ export default function RecordScreen() {
 
     try {
       const result = await analyzeUploadedPhoto(photoLocalUri);
-      setBristolType(result.bristolType);
-      setColor(result.color);
-      setTendency(result.tendency);
       setAnalysisExplanation(result.explanation);
       setAnalysisResult(result);
       setPhotoRemoteKey(result.photoRemoteKey);
+      if (needsManualReview(result)) {
+        setPhotoNotice("未能可靠识别，请按实际情况手动确认下方信息。");
+        return;
+      }
+      setBristolType(result.bristolType);
+      setColor(result.color);
+      setTendency(result.tendency);
       setPhotoNotice("识别完成。请按实际观察确认下方信息后保存。");
     } catch (error) {
       const message = error instanceof Error && error.message.includes("not configured")
