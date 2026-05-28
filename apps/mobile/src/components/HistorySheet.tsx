@@ -1,5 +1,5 @@
 import type { BowelRecord, BristolType } from "@lalema/shared";
-import { ChevronRight, Clock3, Edit3, Glasses } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Clock3, Edit3, Glasses } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing } from "../theme";
@@ -137,7 +137,10 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
   return (
     <>
       <View style={styles.detailHeader}>
-        <View style={styles.headerSpacer} />
+        <Pressable hitSlop={10} onPress={onBack} style={styles.backButton}>
+          <ChevronLeft color={colors.text} size={20} strokeWidth={2.5} />
+          <Text style={styles.backText}>列表</Text>
+        </Pressable>
         <Text style={styles.detailTitle}>记录详情</Text>
         <Pressable hitSlop={10} onPress={onClose} style={styles.doneButton}>
           <Text style={styles.closeText}>完成</Text>
@@ -446,8 +449,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.md,
   },
-  headerSpacer: {
-    width: 64,
+  backButton: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    flexDirection: "row",
+    gap: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  backText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "800",
   },
   detailTitle: {
     color: colors.text,
