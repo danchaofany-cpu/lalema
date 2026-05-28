@@ -11,6 +11,8 @@ import { colors, radii, spacing } from "../../src/theme";
 const colorOptions = ["棕色", "深棕", "偏黄", "偏绿", "偏黑", "偏红"];
 const tendencyOptions: StoolTendency[] = ["正常", "偏干", "偏稀", "需留意"];
 const habitOptions: HabitTag[] = ["饮水充足", "饮水较少", "辛辣", "油腻", "蔬果", "运动", "熬夜", "压力"];
+const formatAiTitle = (confidence: number) => (confidence <= 0 ? "AI 辅助未完成" : "AI 初步判断");
+const formatAiMeta = (confidence: number) => (confidence <= 0 ? "已手动确认" : `置信度 ${Math.round(confidence * 100)}%`);
 
 export default function RecordDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -127,9 +129,9 @@ export default function RecordDetailScreen() {
 
       {record.aiExplanation ? (
         <View style={styles.aiCard}>
-          <Text style={styles.label}>AI 初步判断</Text>
+          <Text style={styles.label}>{formatAiTitle(record.confidence)}</Text>
           <Text style={styles.aiBody}>{record.aiExplanation}</Text>
-          <Text style={styles.aiMeta}>置信度 {Math.round(record.confidence * 100)}%</Text>
+          <Text style={styles.aiMeta}>{formatAiMeta(record.confidence)}</Text>
         </View>
       ) : null}
 

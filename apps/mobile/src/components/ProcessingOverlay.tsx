@@ -1,22 +1,12 @@
-import LottieView from "lottie-react-native";
-import { useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useProcessingOverlayStore } from "../store/processingOverlayStore";
 import { colors, spacing } from "../theme";
-
-const loadingAnimation = require("../../assets/loading/pacman-loading.json");
 
 export function ProcessingOverlay() {
   const message = useProcessingOverlayStore((state) => state.message);
   const title = useProcessingOverlayStore((state) => state.title);
   const visible = useProcessingOverlayStore((state) => state.visible);
-  const [lottieFailed, setLottieFailed] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setLottieFailed(false);
-    }
-  }, [visible]);
 
   if (!visible) {
     return null;
@@ -26,17 +16,7 @@ export function ProcessingOverlay() {
     <View onStartShouldSetResponder={() => true} pointerEvents="auto" style={styles.overlay}>
       <View style={styles.card}>
         <View style={styles.iconWrap}>
-          {lottieFailed ? (
-            <PacmanFallback active={visible} />
-          ) : (
-            <LottieView
-              autoPlay
-              loop
-              onAnimationFailure={() => setLottieFailed(true)}
-              source={loadingAnimation}
-              style={styles.lottie}
-            />
-          )}
+          <PhotoScanAnimation active={visible} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.message}>{message}</Text>
@@ -45,43 +25,80 @@ export function ProcessingOverlay() {
   );
 }
 
-function PacmanFallback({ active }: { active: boolean }) {
-  const progress = useRef(new Animated.Value(0)).current;
+function PhotoScanAnimation({ active }: { active: boolean }) {
+  const scan = useRef(new Animated.Value(0)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!active) {
-      progress.stopAnimation();
-      progress.setValue(0);
+      scan.stopAnimation();
+      pulse.stopAnimation();
+      scan.setValue(0);
+      pulse.setValue(0);
       return;
     }
 
-    const animation = Animated.loop(
-      Animated.timing(progress, {
-        duration: 720,
+    const scanAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scan, {
+          duration: 1350,
+          easing: Easing.inOut(Easing.cubic),
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scan, {
+          duration: 1350,
+          easing: Easing.inOut(Easing.cubic),
+          toValue: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    const pulseAnimation = Animated.loop(
+      Animated.timing(pulse, {
+        duration: 1600,
+        easing: Easing.inOut(Easing.cubic),
         toValue: 1,
         useNativeDriver: true,
       }),
     );
-    animation.start();
-    return () => animation.stop();
-  }, [active, progress]);
+    scanAnimation.start();
+    pulseAnimation.start();
+    return () => {
+      scanAnimation.stop();
+      pulseAnimation.stop();
+    };
+  }, [active, pulse, scan]);
 
-  const mouthScale = progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.2, 1, 0.2] });
-  const dotOneX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, -28] });
-  const dotTwoX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, -28] });
-  const dotThreeX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, -28] });
-  const dotOneOpacity = progress.interpolate({ inputRange: [0, 0.72, 1], outputRange: [1, 1, 0] });
-  const dotTwoOpacity = progress.interpolate({ inputRange: [0, 0.44, 0.78, 1], outputRange: [0.2, 1, 1, 0] });
-  const dotThreeOpacity = progress.interpolate({ inputRange: [0, 0.2, 0.58, 1], outputRange: [0, 1, 1, 0.25] });
+  const scanY = scan.interpolate({ inputRange: [0, 1], outputRange: [10, 84] });
+  const scanOpacity = scan.interpolate({ inputRange: [0, 0.12, 0.88, 1], outputRange: [0.35, 1, 1, 0.35] });
+  const dotOneOpacity = pulse.interpolate({ inputRange: [0, 0.18, 0.42, 1], outputRange: [0.25, 1, 0.45, 0.25] });
+  const dotTwoOpacity = pulse.interpolate({ inputRange: [0, 0.28, 0.54, 1], outputRange: [0.35, 0.45, 1, 0.35] });
+  const dotThreeOpacity = pulse.interpolate({ inputRange: [0, 0.42, 0.72, 1], outputRange: [0.35, 0.35, 1, 0.35] });
 
   return (
-    <View style={styles.fallbackPacman}>
-      <View style={styles.fallbackBody}>
-        <Animated.View style={[styles.fallbackMouth, { transform: [{ scaleY: mouthScale }] }]} />
+    <View style={styles.scanWrap}>
+      <View style={styles.photoFrame}>
+        <View style={styles.photoTopBar}>
+          <View style={styles.photoDot} />
+          <View style={[styles.photoDot, styles.photoDotMuted]} />
+        </View>
+        <View style={styles.photoBody}>
+          <View style={styles.photoCircle} />
+          <View style={styles.photoLineGroup}>
+            <View style={styles.photoLine} />
+            <View style={[styles.photoLine, styles.photoLineShort]} />
+          </View>
+        </View>
+        <Animated.View style={[styles.scanLine, { opacity: scanOpacity, transform: [{ translateY: scanY }] }]}>
+          <View style={styles.scanLineCore} />
+        </Animated.View>
       </View>
-      <Animated.View style={[styles.fallbackDot, styles.fallbackDotOne, { opacity: dotOneOpacity, transform: [{ translateX: dotOneX }] }]} />
-      <Animated.View style={[styles.fallbackDot, styles.fallbackDotTwo, { opacity: dotTwoOpacity, transform: [{ translateX: dotTwoX }] }]} />
-      <Animated.View style={[styles.fallbackDot, styles.fallbackDotThree, { opacity: dotThreeOpacity, transform: [{ translateX: dotThreeX }] }]} />
+      <View style={styles.scanDots}>
+        <Animated.View style={[styles.scanDot, { opacity: dotOneOpacity }]} />
+        <Animated.View style={[styles.scanDot, { opacity: dotTwoOpacity }]} />
+        <Animated.View style={[styles.scanDot, { opacity: dotThreeOpacity }]} />
+      </View>
     </View>
   );
 }
@@ -101,9 +118,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePure,
     borderRadius: 24,
     maxWidth: 330,
-    paddingBottom: 28,
+    paddingBottom: 32,
     paddingHorizontal: 28,
-    paddingTop: 24,
+    paddingTop: 30,
     shadowColor: colors.shadow,
     shadowOffset: { height: 10, width: 0 },
     shadowOpacity: 0.22,
@@ -112,63 +129,98 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     alignItems: "center",
-    height: 156,
+    height: 154,
     justifyContent: "center",
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
     position: "relative",
-    width: 300,
+    width: 220,
   },
-  lottie: {
-    height: 300,
-    position: "absolute",
-    width: 300,
+  scanWrap: {
+    alignItems: "center",
+    justifyContent: "center",
   },
-  fallbackPacman: {
-    height: 112,
-    position: "relative",
-    width: 132,
-  },
-  fallbackBody: {
-    backgroundColor: colors.primary,
-    borderRadius: 31,
-    height: 62,
-    left: 8,
+  photoFrame: {
+    backgroundColor: "#F7FBF8",
+    borderColor: "#DDEDE4",
+    borderRadius: 24,
+    borderWidth: 1,
+    height: 116,
     overflow: "hidden",
-    position: "absolute",
-    top: 25,
-    width: 62,
+    position: "relative",
+    shadowColor: colors.primary,
+    shadowOffset: { height: 10, width: 0 },
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    width: 168,
   },
-  fallbackMouth: {
-    borderBottomColor: "transparent",
-    borderBottomWidth: 17,
-    borderLeftColor: colors.primaryMuted,
-    borderLeftWidth: 30,
-    borderTopColor: "transparent",
-    borderTopWidth: 17,
-    height: 0,
-    position: "absolute",
-    right: -2,
-    top: 14,
-    width: 0,
+  photoTopBar: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+    height: 30,
+    paddingHorizontal: 16,
   },
-  fallbackDot: {
-    backgroundColor: colors.primaryDark,
-    borderRadius: 5,
+  photoDot: {
+    backgroundColor: colors.primary,
+    borderRadius: 4,
+    height: 8,
+    width: 8,
+  },
+  photoDotMuted: {
+    backgroundColor: "#C9DED2",
+  },
+  photoBody: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 14,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+  },
+  photoCircle: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: "#C9DED2",
+    borderRadius: 24,
+    borderWidth: 1,
+    height: 48,
+    width: 48,
+  },
+  photoLineGroup: {
+    gap: 9,
+  },
+  photoLine: {
+    backgroundColor: "#D2E4D8",
+    borderRadius: 999,
     height: 10,
+    width: 66,
+  },
+  photoLineShort: {
+    width: 46,
+  },
+  scanLine: {
+    left: 12,
     position: "absolute",
-    width: 10,
+    right: 12,
+    top: 0,
   },
-  fallbackDotOne: {
-    right: 36,
-    top: 51,
+  scanLineCore: {
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    height: 3,
+    shadowColor: colors.primary,
+    shadowOffset: { height: 0, width: 0 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
   },
-  fallbackDotTwo: {
-    right: 16,
-    top: 51,
+  scanDots: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: spacing.md,
   },
-  fallbackDotThree: {
-    right: -4,
-    top: 51,
+  scanDot: {
+    backgroundColor: colors.primary,
+    borderRadius: 4,
+    height: 8,
+    width: 8,
   },
   title: {
     color: colors.text,

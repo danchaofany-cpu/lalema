@@ -8,6 +8,13 @@ type RecordSummaryProps = {
   onPress?: () => void;
 };
 
+const formatAiMeta = (record: BowelRecord) => {
+  if (record.confidence <= 0) {
+    return "AI 辅助未完成 · 已手动确认";
+  }
+  return `AI 初步判断 · 置信度 ${Math.round(record.confidence * 100)}%`;
+};
+
 export const RecordSummary = ({ record, onPress }: RecordSummaryProps) => {
   const date = new Date(record.recordedAt);
   const Container = onPress ? Pressable : View;
@@ -32,7 +39,7 @@ export const RecordSummary = ({ record, onPress }: RecordSummaryProps) => {
         <Text style={[styles.pill, styles.greenPill]}>{record.tendency}</Text>
       </View>
       {record.notes ? <Text style={styles.notes}>{record.notes}</Text> : null}
-      {record.aiExplanation ? <Text style={styles.aiText}>AI 初步判断 · 置信度 {Math.round(record.confidence * 100)}%</Text> : null}
+      {record.aiExplanation ? <Text style={styles.aiText}>{formatAiMeta(record)}</Text> : null}
     </Container>
   );
 };

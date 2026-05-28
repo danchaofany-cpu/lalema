@@ -14,6 +14,79 @@ const formatTimer = (seconds: number) => {
   return `${minutes}:${rest}`;
 };
 
+const calmHints = ["深呼吸，慢慢来", "放松肩膀", "顺着感觉来", "不用着急", "轻轻呼气"];
+const longSessionHints = ["不要太用力", "顺其自然", "可以准备结束", "起身前慢一点"];
+const warningHints = ["时间有点久了", "准备结束吧", "慢慢站起来", "留意腿部感觉"];
+const TIMER_TONE = {
+  caution: 2,
+  calm: 1,
+  stopped: 0,
+  warning: 3,
+} as const;
+
+const timerToneStyles = {
+  [TIMER_TONE.stopped]: {
+    background: colors.surface,
+    button: colors.text,
+    hint: colors.muted,
+    hintBackground: "transparent",
+    ripple: colors.primary,
+    text: colors.text,
+  },
+  [TIMER_TONE.calm]: {
+    background: colors.timerZen,
+    button: colors.timerZenAccent,
+    hint: colors.timerZenAccent,
+    hintBackground: "rgba(0,0,0,0.2)",
+    ripple: colors.primary,
+    text: colors.timerZenText,
+  },
+  [TIMER_TONE.caution]: {
+    background: "#364334",
+    button: "#EAC58F",
+    hint: "#F0D1A5",
+    hintBackground: "rgba(46,33,16,0.24)",
+    ripple: "#BFA66F",
+    text: "#FFF3DE",
+  },
+  [TIMER_TONE.warning]: {
+    background: "#4A3A2D",
+    button: "#EDB36D",
+    hint: "#F3B979",
+    hintBackground: "rgba(58,30,12,0.28)",
+    ripple: colors.warning,
+    text: "#FFE0B7",
+  },
+};
+
+const getTimerHint = (seconds: number, running: boolean) => {
+  if (!running) {
+    return "带薪如厕，顺便做个记录";
+  }
+
+  const index = Math.floor(seconds / 10);
+  if (seconds >= 300) {
+    return warningHints[index % warningHints.length];
+  }
+  if (seconds >= 180) {
+    return longSessionHints[index % longSessionHints.length];
+  }
+  return calmHints[index % calmHints.length];
+};
+
+const getTimerTone = (seconds: number, running: boolean) => {
+  if (!running) {
+    return TIMER_TONE.stopped;
+  }
+  if (seconds >= 300) {
+    return TIMER_TONE.warning;
+  }
+  if (seconds >= 180) {
+    return TIMER_TONE.caution;
+  }
+  return TIMER_TONE.calm;
+};
+
 export function TimerCard({ onRunningChange, onFinish }: TimerCardProps) {
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -21,6 +94,9 @@ export function TimerCard({ onRunningChange, onFinish }: TimerCardProps) {
   const rippleOne = useRef(new Animated.Value(0)).current;
   const rippleTwo = useRef(new Animated.Value(0)).current;
   const rippleThree = useRef(new Animated.Value(0)).current;
+  const hint = getTimerHint(seconds, running);
+  const tone = getTimerTone(seconds, running);
+  const toneStyle = timerToneStyles[tone];
 
   useEffect(() => {
     if (!running) {
@@ -94,10 +170,6 @@ export function TimerCard({ onRunningChange, onFinish }: TimerCardProps) {
   };
 
   const height = progress.interpolate({ inputRange: [0, 1], outputRange: [76, 242] });
-  const backgroundColor = progress.interpolate({ inputRange: [0, 1], outputRange: [colors.surface, colors.timerZen] });
-  const displaySize = progress.interpolate({ inputRange: [0, 1], outputRange: [20, 56] });
-  const hint = seconds >= 300 ? "腿可能要麻了哦，准备结束吧" : seconds >= 180 ? "不要太用力，顺其自然" : running ? "深呼吸，慢慢来..." : "带薪如厕，顺便做个记录";
-  const warning = seconds >= 300;
 
   const rippleStyles = useMemo(
     () =>
@@ -112,11 +184,13 @@ export function TimerCard({ onRunningChange, onFinish }: TimerCardProps) {
   );
 
   return (
-    <Animated.View style={[styles.card, { backgroundColor, minHeight: height }, running && styles.runningCard]}>
+    <Animated.View style={[styles.card, { backgroundColor: toneStyle.background, minHeight: height }, running && styles.runningCard]}>
       <View pointerEvents="none" style={[styles.rippleWrap, running && styles.rippleVisible]}>
-        {rippleStyles.map((style, index) => (
-          <Animated.View key={index} style={[styles.ripple, warning && styles.warningRipple, style]} />
-        ))}
+        <View style={styles.rippleCenter}>
+          {rippleStyles.map((style, index) => (
+            <Animated.View key={index} style={[styles.ripple, style, { backgroundColor: toneStyle.ripple }]} />
+          ))}
+        </View>
       </View>
 
       <Animated.View style={[styles.content, running && styles.runningContent]}>
@@ -127,14 +201,16 @@ export function TimerCard({ onRunningChange, onFinish }: TimerCardProps) {
             </View>
           ) : null}
           <View style={[styles.timerCopy, running && styles.timerCopyRunning]}>
-            <Animated.Text style={[styles.display, running && styles.displayRunning, warning && styles.warningText, { fontSize: displaySize }]}>{formatTimer(seconds)}</Animated.Text>
-            <Text style={[styles.hint, running && styles.hintRunning]}>{hint}</Text>
+            <Text style={[styles.display, running && styles.displayRunning, { color: toneStyle.text }]}>{formatTimer(seconds)}</Text>
+            <Text style={[styles.hint, running && styles.hintRunning, running && { backgroundColor: toneStyle.hintBackground, color: toneStyle.hint }]}>{hint}</Text>
           </View>
         </View>
 
-        <Pressable onPress={toggle} style={[styles.button, running ? styles.stopButton : styles.startButton]}>
-          <Text style={[styles.buttonText, running ? styles.stopButtonText : styles.startButtonText]}>{running ? "结束记录" : "开始"}</Text>
-        </Pressable>
+        <View style={[styles.buttonWrap, running && { backgroundColor: toneStyle.button }]}>
+          <Pressable onPress={toggle} style={[styles.button, running ? styles.stopButton : styles.startButton]}>
+            <Text style={[styles.buttonText, running ? styles.stopButtonText : styles.startButtonText]}>{running ? "结束记录" : "开始"}</Text>
+          </Pressable>
+        </View>
       </Animated.View>
     </Animated.View>
   );
@@ -195,20 +271,19 @@ const styles = StyleSheet.create({
   },
   display: {
     color: colors.text,
+    fontSize: 20,
     fontVariant: ["tabular-nums"],
     fontWeight: "600",
   },
   displayRunning: {
     color: colors.timerZenText,
+    fontSize: 56,
     lineHeight: 64,
     minWidth: 190,
     textAlign: "center",
     textShadowColor: "rgba(0,0,0,0.2)",
     textShadowOffset: { height: 4, width: 0 },
     textShadowRadius: 16,
-  },
-  warningText: {
-    color: colors.warning,
   },
   hint: {
     color: colors.muted,
@@ -221,9 +296,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     color: colors.timerZenAccent,
     fontSize: 13,
+    minWidth: 132,
     overflow: "hidden",
     paddingHorizontal: spacing.lg,
     paddingVertical: 6,
+    textAlign: "center",
+  },
+  buttonWrap: {
+    borderRadius: radii.pill,
   },
   button: {
     alignItems: "center",
@@ -237,12 +317,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   stopButton: {
-    backgroundColor: colors.timerZenAccent,
+    backgroundColor: "transparent",
     paddingHorizontal: 32,
     paddingVertical: 12,
-    shadowColor: colors.timerZenAccent,
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
   },
   buttonText: {
     fontSize: 14,
@@ -256,17 +333,19 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   rippleWrap: {
-    height: 120,
-    left: "50%",
-    marginLeft: -60,
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
     opacity: 0,
-    position: "absolute",
-    top: "18%",
-    width: 120,
     zIndex: 1,
   },
   rippleVisible: {
     opacity: 1,
+  },
+  rippleCenter: {
+    height: 120,
+    position: "relative",
+    width: 120,
   },
   ripple: {
     backgroundColor: colors.primary,
@@ -276,8 +355,5 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     width: 120,
-  },
-  warningRipple: {
-    backgroundColor: colors.warning,
   },
 });

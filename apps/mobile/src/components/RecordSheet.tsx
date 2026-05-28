@@ -2,8 +2,8 @@ import type { BristolType, HabitTag, StoolTendency, VisionAnalyzeResult } from "
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { AlertTriangle, Check } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { BottomSheetModal } from "./BottomSheetModal";
+import { Animated, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { BottomSheetModal, BottomSheetScrollView } from "./BottomSheetModal";
 import { useRecordsStore } from "../store/recordsStore";
 import { colors, radii, spacing } from "../theme";
 
@@ -95,6 +95,22 @@ const describeAiReview = (result: VisionAnalyzeResult | null) => {
   return result.warnings[0] ?? result.explanation;
 };
 
+const describeAiReviewMeta = (result: VisionAnalyzeResult | null) => {
+  if (!result) {
+    return "";
+  }
+  if (result.failureReason === "service_unavailable") {
+    return "识别服务暂不可用";
+  }
+  if (result.failureReason === "wrong_subject" || !result.targetMatched) {
+    return "需要重新确认图片";
+  }
+  if (result.failureReason === "low_quality") {
+    return "画面质量不足";
+  }
+  return `置信度 ${Math.round(result.confidence * 100)}%`;
+};
+
 export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, photoLocalUri = null, visionResult = null, visible }: RecordSheetProps) {
   const addManualRecord = useRecordsStore((state) => state.addManualRecord);
   const addPhotoRecord = useRecordsStore((state) => state.addPhotoRecord);
@@ -104,7 +120,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
   const [notes, setNotes] = useState("");
   const aiNeedsManualReview = aiPrefill && needsManualReview(visionResult);
   const aiReviewReason = describeAiReview(visionResult);
-  const aiReviewMeta = visionResult ? `置信度 ${Math.round(visionResult.confidence * 100)}% · ${visionResult.provider}` : "";
+  const aiReviewMeta = describeAiReviewMeta(visionResult);
 
   useEffect(() => {
     if (!visible) {
@@ -176,7 +192,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
           <Text style={styles.title}>记录信号</Text>
         )}
 
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <BottomSheetScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.formGroup}>
             <Text style={styles.label}>Bristol 类型</Text>
             <View style={styles.bristolGrid}>
@@ -240,7 +256,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
           <Pressable onPress={save} style={styles.saveButton}>
             <Text style={styles.saveText}>保存记录</Text>
           </Pressable>
-        </ScrollView>
+        </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

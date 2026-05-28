@@ -1,9 +1,9 @@
 import type { BowelRecord, BristolType } from "@lalema/shared";
 import { ChevronLeft, ChevronRight, Clock3, Edit3, Glasses } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing } from "../theme";
-import { BottomSheetModal } from "./BottomSheetModal";
+import { BottomSheetModal, BottomSheetScrollView } from "./BottomSheetModal";
 
 type HistorySheetProps = {
   records: BowelRecord[];
@@ -41,6 +41,9 @@ const bristolStyle: Record<BristolType, { bg: string; color: string; label: stri
   6: { bg: "#FDF5EF", color: "#DEAA7D", label: "糊状" },
   7: { bg: "#FBF1EA", color: "#D18E66", label: "水状" },
 };
+
+const formatAiTitle = (confidence: number) => (confidence <= 0 ? "AI 辅助未完成" : "AI 初步判断");
+const formatAiMeta = (confidence: number) => (confidence <= 0 ? "已手动确认" : `置信度 ${Math.round(confidence * 100)}%`);
 
 export function HistorySheet({ onClose, onEditRecord, onSelectRecord, records, selectedRecordId, visible }: HistorySheetProps) {
   const selectedRecord = records.find((record) => record.id === selectedRecordId) ?? null;
@@ -90,7 +93,7 @@ function HistoryList({ onClose, onSelectRecord, records }: { records: BowelRecor
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={records.length ? styles.listContent : styles.emptyContent} showsVerticalScrollIndicator={false}>
+      <BottomSheetScrollView contentContainerStyle={records.length ? styles.listContent : styles.emptyContent} showsVerticalScrollIndicator={false}>
         {records.length ? (
           records.map((record, index) => (
             <Pressable
@@ -122,7 +125,7 @@ function HistoryList({ onClose, onSelectRecord, records }: { records: BowelRecor
             <Text style={styles.emptyText}>完成第一次记录后，会在这里按时间展示。</Text>
           </View>
         )}
-      </ScrollView>
+      </BottomSheetScrollView>
     </>
   );
 }
@@ -148,7 +151,7 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.detailContent} showsVerticalScrollIndicator={false}>
+      <BottomSheetScrollView contentContainerStyle={styles.detailContent} showsVerticalScrollIndicator={false}>
         <View style={styles.detailHero}>
           <View style={[styles.detailTypeIcon, { backgroundColor: typeStyle.bg, borderColor: typeStyle.color }]}>
             <BristolShape bgColor={typeStyle.bg} color={typeStyle.color} type={record.bristolType} />
@@ -212,12 +215,12 @@ function RecordDetail({ onBack, onClose, onEdit, record }: { onBack: () => void;
 
         {record.aiExplanation ? (
           <View style={styles.aiCard}>
-            <Text style={styles.notesTitle}>AI 初步判断</Text>
+            <Text style={styles.notesTitle}>{formatAiTitle(record.confidence)}</Text>
             <Text style={styles.notesText}>{record.aiExplanation}</Text>
-            <Text style={styles.aiMeta}>置信度 {Math.round(record.confidence * 100)}%</Text>
+            <Text style={styles.aiMeta}>{formatAiMeta(record.confidence)}</Text>
           </View>
         ) : null}
-      </ScrollView>
+      </BottomSheetScrollView>
 
       <View style={styles.detailActions}>
         <Pressable onPress={onBack} style={styles.secondaryButton}>
