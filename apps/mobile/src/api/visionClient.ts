@@ -1,4 +1,5 @@
 import type { VisionAnalyzeRequest, VisionAnalyzeResult } from "@lalema/shared";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 
 type HealthResponse = {
   status: "ok";
@@ -37,17 +38,18 @@ export const analyzeUploadedPhoto = async (
     throw new Error("EXPO_PUBLIC_API_BASE_URL is not configured");
   }
 
-  const extension = inferImageExtension(photoLocalUri);
+  const uploadUri = await preparePhotoForUpload(photoLocalUri);
+  const extension = inferImageExtension(uploadUri);
   const formData = new FormData();
   const fileName = `photo.${extension}`;
   const mimeType = extension.toLowerCase() === "png" ? "image/png" : extension.toLowerCase() === "webp" ? "image/webp" : "image/jpeg";
 
-  if (photoLocalUri.startsWith("blob:") || photoLocalUri.startsWith("data:")) {
-    const blob = await fetch(photoLocalUri).then((response) => response.blob());
+  if (uploadUri.startsWith("blob:") || uploadUri.startsWith("data:")) {
+    const blob = await fetch(uploadUri).then((response) => response.blob());
     formData.append("photo", blob, fileName);
   } else {
     formData.append("photo", {
-      uri: photoLocalUri,
+      uri: uploadUri,
       name: fileName,
       type: mimeType,
     } as unknown as Blob);
@@ -69,6 +71,22 @@ export const analyzeUploadedPhoto = async (
   }
 
   return (await response.json()) as VisionAnalyzeResult;
+};
+
+const preparePhotoForUpload = async (uri: string) => {
+  if (uri.startsWith("blob:") || uri.startsWith("data:")) {
+    return uri;
+  }
+
+  try {
+    const result = await manipulateAsync(uri, [{ resize: { width: 1280 } }], {
+      compress: 0.72,
+      format: SaveFormat.JPEG,
+    });
+    return result.uri;
+  } catch {
+    return uri;
+  }
 };
 
 const inferImageExtension = (uri: string) => {

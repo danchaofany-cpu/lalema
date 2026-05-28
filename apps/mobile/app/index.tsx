@@ -3,7 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { createMockVisionAnalysis, type DailyCopyResponse, type VisionAnalyzeResult } from "@lalema/shared";
 import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fetchDailyCopy } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { AiScanningSheet } from "../src/components/AiScanningSheet";
@@ -20,6 +20,7 @@ const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "�
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const waitForLoadingPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 90));
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -35,6 +36,7 @@ export default function HomeScreen() {
   const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const [photoPickStatus, setPhotoPickStatus] = useState("正在打开...");
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalyzeResult | null>(null);
   const [scannerCopy, setScannerCopy] = useState({
@@ -121,7 +123,7 @@ export default function HomeScreen() {
     setSelectedPhotoUri(photoUri);
     setPhotoChoiceVisible(false);
     setScannerCopy({
-      message: "照片已收到，正在识别内容。保存前你仍然可以手动确认。",
+      message: "正在压缩并上传照片，保存前你仍然可以手动确认。",
       title: "正在识别照片...",
     });
     setScannerVisible(true);
@@ -158,6 +160,7 @@ export default function HomeScreen() {
 
     setPhotoError("");
     setIsPickingPhoto(true);
+    setPhotoPickStatus(source === "camera" ? "正在打开系统相机..." : "正在打开相册...");
     try {
       const permission = source === "camera" && Platform.OS !== "web"
         ? await ImagePicker.requestCameraPermissionsAsync()
@@ -175,6 +178,8 @@ export default function HomeScreen() {
       if (!result.canceled) {
         const uri = result.assets[0]?.uri;
         if (uri) {
+          setPhotoPickStatus("正在读取照片，马上进入识别...");
+          await waitForLoadingPaint();
           await startAiFlow(uri);
         } else {
           setPhotoError("没有读取到照片，请重新选择，或先手动记录。");
@@ -277,6 +282,7 @@ export default function HomeScreen() {
         onClose={closePhotoChoice}
         onPickCamera={() => void choosePhoto("camera")}
         onPickLibrary={() => void choosePhoto("library")}
+        pickStatus={photoPickStatus}
         visible={photoChoiceVisible}
       />
       <HistorySheet
@@ -329,6 +335,7 @@ function PhotoAssistSheet({
   onClose,
   onPickCamera,
   onPickLibrary,
+  pickStatus,
   visible,
 }: {
   error: string;
@@ -337,6 +344,7 @@ function PhotoAssistSheet({
   onClose: () => void;
   onPickCamera: () => void;
   onPickLibrary: () => void;
+  pickStatus: string;
   visible: boolean;
 }) {
   return (
@@ -362,6 +370,13 @@ function PhotoAssistSheet({
             <Text style={styles.photoActionHint}>选择已有照片</Text>
           </Pressable>
         </View>
+        {isPicking ? (
+          <View style={styles.photoLoadingRow}>
+            <ActivityIndicator color={colors.primary} size="small" />
+            <Text style={styles.photoLoadingText}>{pickStatus}</Text>
+          </View>
+        ) : null}
+        <Text style={styles.photoScope}>目前只适合识别清晰的排便照片；屏幕、包装、食物等普通物体会要求手动确认。</Text>
         {error ? <Text style={styles.photoError}>{error}</Text> : <Text style={styles.photoPrivacy}>{hint ?? "照片仅用于辅助填写，保存前你可以继续调整所有字段。"}</Text>}
     </BottomSheetModal>
   );
@@ -587,6 +602,27 @@ const styles = StyleSheet.create({
   photoActionHint: {
     color: colors.muted,
     fontSize: 11,
+  },
+  photoLoadingRow: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 16,
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  photoLoadingText: {
+    color: colors.primaryDark,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  photoScope: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
   },
   photoError: {
     color: colors.danger,
