@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
+import { ModalDepthContent } from "../src/components/ModalDepthContent";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
@@ -128,40 +129,41 @@ export default function TrendsScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.segment}>
-          {rangeOptions.map((range) => {
-            const active = range === selectedRange;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={range}
-                onPress={() => setSelectedRange(range)}
-                style={[styles.segmentButton, active && styles.segmentButtonActive]}
-              >
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>近{range}天</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Card style={styles.overviewCard}>
-          <View style={styles.overviewTop}>
-            <View>
-              <Text style={styles.cardTitle}>{selectedRange === 7 ? "本周概览" : `${rangeLabel}概览`}</Text>
-              <Text style={styles.overviewText}>{overviewText}</Text>
-            </View>
-            <View style={styles.mascotFrame}>
-              <Image source={trendsMascot} style={styles.mascot} />
-            </View>
+        <ModalDepthContent style={styles.depthContent}>
+          <View style={styles.segment}>
+            {rangeOptions.map((range) => {
+              const active = range === selectedRange;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  key={range}
+                  onPress={() => setSelectedRange(range)}
+                  style={[styles.segmentButton, active && styles.segmentButtonActive]}
+                >
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>近{range}天</Text>
+                </Pressable>
+              );
+            })}
           </View>
-          {hasRecords ? (
-            <View style={styles.metricRow}>
-              <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label="记录总数" value={`${trends.total}次`} active />
-              <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label="常见类型" value={`${topType}型`} />
-              <Metric icon={<Moon color={colors.warning} size={22} strokeWidth={2.4} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
+
+          <Card style={styles.overviewCard}>
+            <View style={styles.overviewTop}>
+              <View>
+                <Text style={styles.cardTitle}>{selectedRange === 7 ? "本周概览" : `${rangeLabel}概览`}</Text>
+                <Text style={styles.overviewText}>{overviewText}</Text>
+              </View>
+              <View style={styles.mascotFrame}>
+                <Image source={trendsMascot} style={styles.mascot} />
+              </View>
             </View>
-          ) : null}
-        </Card>
+            {hasRecords ? (
+              <View style={styles.metricRow}>
+                <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label="记录总数" value={`${trends.total}次`} active />
+                <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label="常见类型" value={`${topType}型`} />
+                <Metric icon={<Moon color={colors.warning} size={22} strokeWidth={2.4} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
+              </View>
+            ) : null}
+          </Card>
 
         <Card style={styles.card}>
           <Text style={styles.cardTitle}>排便频率</Text>
@@ -256,6 +258,7 @@ export default function TrendsScreen() {
             </Card>
           </>
         )}
+        </ModalDepthContent>
       </ScrollView>
       <TrendRangeSheet
         onClose={() => setCalendarVisible(false)}
@@ -315,6 +318,9 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
     paddingHorizontal: 16,
     paddingTop: 74,
+  },
+  depthContent: {
+    gap: spacing.lg,
   },
   header: {
     alignItems: "flex-start",

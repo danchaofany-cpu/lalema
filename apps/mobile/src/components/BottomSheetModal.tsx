@@ -14,7 +14,7 @@ type BottomSheetModalProps = PropsWithChildren<{
 }>;
 
 const noop = () => {};
-const sheetTransition = { duration: 300, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true };
+const sheetTransition = { duration: 350, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true };
 
 export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold = 150, intensity = 18, onClose, sheetStyle, visible }: BottomSheetModalProps) {
   const [mounted, setMounted] = useState(visible);
