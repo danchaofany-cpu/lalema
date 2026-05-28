@@ -7,10 +7,12 @@ type RawRecentAdvice = Partial<Pick<RecentAdviceResponse, "advice" | "chips" | "
 
 const validWindowDays = new Set<TrendWindowDays>([7, 14, 30]);
 const disclaimer = "轻量观察，不做诊断；如果持续不舒服，请结合自身情况及时关注。";
+const maxRecentAdviceCacheEntries = 80;
 
 @Injectable()
 export class AiService {
   private dailyCopyCache = new Map<string, DailyCopyResponse>();
+  private recentAdviceCache = new Map<string, RecentAdviceResponse>();
 
   async getDailyCopy(date = new Date()): Promise<DailyCopyResponse> {
     const dateKey = date.toISOString().slice(0, 10);
@@ -27,9 +29,16 @@ export class AiService {
   async getRecentAdvice(request: RecentAdviceRequest): Promise<RecentAdviceResponse> {
     const windowDays = normalizeWindowDays(request.windowDays);
     const records = Array.isArray(request.records) ? request.records.slice(0, 90) : [];
+    const cacheKey = createRecentAdviceCacheKey(records, windowDays);
+    const cached = this.recentAdviceCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const fallback = createFallbackAdvice(records, windowDays);
 
     if (!this.shouldUseModel()) {
+      this.cacheRecentAdvice(cacheKey, fallback);
       return fallback;
     }
 
@@ -55,7 +64,7 @@ export class AiService {
         },
       ]);
 
-      return {
+      const response = {
         generatedAt: new Date().toISOString(),
         provider: readTextProviderId(),
         model,
@@ -68,8 +77,11 @@ export class AiService {
         chips: normalizeChips(raw.chips),
         disclaimer,
       };
+      this.cacheRecentAdvice(cacheKey, response);
+      return response;
     } catch {
-      return createFallbackAdvice(records, windowDays);
+      this.cacheRecentAdvice(cacheKey, fallback);
+      return fallback;
     }
   }
 
@@ -119,13 +131,23 @@ export class AiService {
       jsonMode: readTextJsonMode(),
     });
   }
+
+  private cacheRecentAdvice(cacheKey: string, value: RecentAdviceResponse) {
+    if (this.recentAdviceCache.size >= maxRecentAdviceCacheEntries) {
+      const firstKey = this.recentAdviceCache.keys().next().value;
+      if (firstKey) {
+        this.recentAdviceCache.delete(firstKey);
+      }
+    }
+    this.recentAdviceCache.set(cacheKey, value);
+  }
 }
 
 const readTextApiKey = () => process.env.TEXT_LLM_API_KEY ?? process.env.DEEPSEEK_API_KEY ?? readLlmApiKey();
 
 const readTextProvider = () => process.env.AI_TEXT_PROVIDER ?? process.env.TEXT_LLM_PROVIDER ?? process.env.LLM_PROVIDER ?? "mock";
 
-const readTextProviderId = () => (readTextProvider() === "deepseek" ? "deepseek" : "openai-compatible");
+const readTextProviderId = (): RecentAdviceResponse["provider"] => (readTextProvider() === "deepseek" ? "deepseek" : "openai-compatible");
 
 const readTextBaseUrl = () => process.env.TEXT_LLM_BASE_URL ?? process.env.DEEPSEEK_BASE_URL ?? (readTextProvider() === "deepseek" ? "https://api.deepseek.com" : readLlmBaseUrl());
 
@@ -238,6 +260,20 @@ const createFallbackAdvice = (records: RecentAdviceRequest["records"], windowDay
     disclaimer,
   };
 };
+
+const createRecentAdviceCacheKey = (records: RecentAdviceRequest["records"], windowDays: TrendWindowDays) =>
+  JSON.stringify({
+    date: new Date().toISOString().slice(0, 10),
+    windowDays,
+    records: records.map((record) => ({
+      bristolType: record.bristolType,
+      color: record.color,
+      habits: record.habits,
+      recordedAt: record.recordedAt,
+      shape: record.shape,
+      tendency: record.tendency,
+    })),
+  });
 
 const createAdviceMetrics = (records: RecentAdviceRequest["records"], windowDays: TrendWindowDays) => {
   const trendRecords = records.map((record, index) => ({

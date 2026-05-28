@@ -38,6 +38,21 @@ const recentDays = (days: TrendWindowDays) => {
 };
 
 const formatDay = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
+const formatDayNumber = (date: Date) => `${date.getDate()}`;
+
+const chunkDays = <T,>(items: T[], size: number) => {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    rows.push(items.slice(index, index + size));
+  }
+  return rows;
+};
+
+const activityLevel = (count: number) => {
+  if (count <= 0) return "empty";
+  if (count === 1) return "single";
+  return "multi";
+};
 
 export default function TrendsScreen() {
   const allRecords = useRecordsStore((state) => state.records);
@@ -166,27 +181,7 @@ export default function TrendsScreen() {
         <Card style={styles.card}>
           <Text style={styles.cardTitle}>排便频率</Text>
           <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
-          <View style={styles.frequencyClip}>
-            <ScrollView
-              contentContainerStyle={[styles.frequencyChart, selectedRange > 7 && styles.frequencyChartScrollable]}
-              horizontal={selectedRange > 7}
-              showsHorizontalScrollIndicator={false}
-            >
-              {trendDays.map((day, index) => {
-                const count = countForDay(day);
-                const active = count > 0;
-                const isToday = index === trendDays.length - 1;
-                return (
-                  <View key={day.toISOString()} style={[styles.freqItem, selectedRange === 7 ? styles.freqItemFit : styles.freqItemScroll]}>
-                    <Text style={[styles.freqCount, active && styles.activeText]}>{count}</Text>
-                    <View style={[styles.freqBar, isToday && styles.freqBarToday, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
-                    <Text style={[styles.freqDate, isToday && styles.activeText]}>{formatDay(day)}</Text>
-                    <Text style={[styles.freqWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <FrequencyView countForDay={countForDay} days={trendDays} selectedRange={selectedRange} />
         </Card>
 
         {!hasEnoughData ? (
@@ -284,6 +279,84 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
           {label}
         </Text>
       </View>
+    </View>
+  );
+}
+
+function FrequencyView({ countForDay, days, selectedRange }: { countForDay: (date: Date) => number; days: Date[]; selectedRange: TrendWindowDays }) {
+  if (selectedRange === 7) {
+    return (
+      <View style={styles.frequencyClip}>
+        <View style={styles.frequencyChart}>
+          {days.map((day, index) => {
+            const count = countForDay(day);
+            const active = count > 0;
+            const isToday = index === days.length - 1;
+            return (
+              <View key={day.toISOString()} style={[styles.freqItem, styles.freqItemFit]}>
+                <Text style={[styles.freqCount, active && styles.activeText]}>{count}</Text>
+                <View style={[styles.freqBar, isToday && styles.freqBarToday, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
+                <Text style={[styles.freqDate, isToday && styles.activeText]}>{formatDay(day)}</Text>
+                <Text style={[styles.freqWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
+  }
+
+  const columns = selectedRange === 14 ? 7 : 10;
+  const rows = chunkDays(days, columns);
+
+  return (
+    <View style={styles.calendarFrequency}>
+      <View style={styles.frequencyLegend}>
+        <Text style={styles.frequencyLegendText}>{selectedRange === 14 ? "两周记录分布" : "近30天记录热力"}</Text>
+        <View style={styles.legendDots}>
+          <View style={[styles.legendDot, styles.dayCellFillEmpty]} />
+          <View style={[styles.legendDot, styles.dayCellFillSingle]} />
+          <View style={[styles.legendDot, styles.dayCellFillMulti]} />
+        </View>
+      </View>
+      <View style={[styles.dayGrid, selectedRange === 14 ? styles.dayGridFourteen : styles.dayGridThirty]}>
+        {rows.map((row, rowIndex) => (
+          <View key={`row-${rowIndex}`} style={styles.dayGridRow}>
+            {row.map((day, columnIndex) => {
+              const count = countForDay(day);
+              const level = activityLevel(count);
+              const isToday = rowIndex === rows.length - 1 && columnIndex === row.length - 1;
+              return (
+                <View
+                  key={day.toISOString()}
+                  style={[
+                    styles.dayCell,
+                    selectedRange === 14 ? styles.dayCellFourteen : styles.dayCellThirty,
+                    level === "empty" && styles.dayCellFillEmpty,
+                    level === "single" && styles.dayCellFillSingle,
+                    level === "multi" && styles.dayCellFillMulti,
+                    isToday && styles.dayCellToday,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dayCellDate,
+                      selectedRange === 30 && styles.dayCellDateCompact,
+                      level !== "empty" && styles.dayCellDateActive,
+                      level === "multi" && styles.dayCellTextStrong,
+                    ]}
+                  >
+                    {formatDayNumber(day)}
+                  </Text>
+                  {selectedRange === 14 ? <Text style={[styles.dayCellWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()].replace("周", "")}</Text> : null}
+                  {selectedRange === 14 && count > 0 ? <Text style={[styles.dayCellCount, level === "multi" && styles.dayCellTextStrong]}>{count}</Text> : null}
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+      <Text style={styles.frequencyFootnote}>颜色越深代表当天记录越多，今天用描边标出。</Text>
     </View>
   );
 }
@@ -573,19 +646,11 @@ const styles = StyleSheet.create({
     minWidth: "100%",
     paddingHorizontal: 4,
   },
-  frequencyChartScrollable: {
-    gap: 4,
-    justifyContent: "flex-start",
-    paddingRight: 8,
-  },
   freqItem: {
     alignItems: "center",
   },
   freqItemFit: {
     flex: 1,
-  },
-  freqItemScroll: {
-    width: 44,
   },
   freqCount: {
     color: colors.text,
@@ -624,6 +689,100 @@ const styles = StyleSheet.create({
   activeText: {
     color: colors.primary,
     fontWeight: "900",
+  },
+  calendarFrequency: {
+    gap: spacing.md,
+  },
+  frequencyLegend: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  frequencyLegendText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  legendDots: {
+    flexDirection: "row",
+    gap: 5,
+  },
+  legendDot: {
+    borderRadius: 5,
+    height: 10,
+    width: 10,
+  },
+  dayGrid: {
+    gap: spacing.sm,
+  },
+  dayGridFourteen: {
+    minHeight: 142,
+  },
+  dayGridThirty: {
+    minHeight: 104,
+  },
+  dayGridRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  dayCell: {
+    alignItems: "center",
+    borderColor: "transparent",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    justifyContent: "center",
+  },
+  dayCellFourteen: {
+    aspectRatio: 0.92,
+    flex: 1,
+  },
+  dayCellThirty: {
+    aspectRatio: 1,
+    borderRadius: 11,
+    flex: 1,
+  },
+  dayCellFillEmpty: {
+    backgroundColor: colors.surfaceSoft,
+  },
+  dayCellFillSingle: {
+    backgroundColor: colors.primaryMuted,
+  },
+  dayCellFillMulti: {
+    backgroundColor: colors.primary,
+  },
+  dayCellToday: {
+    borderColor: colors.primary,
+  },
+  dayCellDate: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  dayCellDateCompact: {
+    fontSize: 11,
+  },
+  dayCellDateActive: {
+    color: colors.text,
+  },
+  dayCellWeek: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  dayCellCount: {
+    color: colors.primaryDark,
+    fontSize: 10,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  dayCellTextStrong: {
+    color: colors.surfacePure,
+  },
+  frequencyFootnote: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
   },
   bristolBlock: {
     alignItems: "center",
