@@ -54,6 +54,17 @@ const activityLevel = (count: number) => {
   return "multi";
 };
 
+const shortHabitLabel = (habit: string) => {
+  if (habit.includes("饮水")) return "饮水";
+  if (habit.includes("辛辣")) return "辛辣";
+  if (habit.includes("油腻")) return "油腻";
+  if (habit.includes("蔬果")) return "蔬果";
+  if (habit.includes("运动")) return "运动";
+  if (habit.includes("熬夜")) return "熬夜";
+  if (habit.includes("压力")) return "压力";
+  return habit.slice(0, 2);
+};
+
 export default function TrendsScreen() {
   const allRecords = useRecordsStore((state) => state.records);
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
@@ -63,14 +74,16 @@ export default function TrendsScreen() {
   const [recentAdvice, setRecentAdvice] = useState<RecentAdviceResponse | null>(null);
   const trends = useMemo(() => buildTrendWindow(records, selectedRange), [records, selectedRange]);
   const trendDays = useMemo(() => recentDays(selectedRange), [selectedRange]);
-  const adviceRecords = useMemo(() => {
+  const windowRecords = useMemo(() => {
     const end = Date.now();
     const start = end - selectedRange * 24 * 60 * 60 * 1000;
-    return records
-      .filter((record) => {
-        const recordedAt = new Date(record.recordedAt).getTime();
-        return recordedAt >= start && recordedAt <= end;
-      })
+    return records.filter((record) => {
+      const recordedAt = new Date(record.recordedAt).getTime();
+      return recordedAt >= start && recordedAt <= end;
+    });
+  }, [records, selectedRange]);
+  const adviceRecords = useMemo(() => {
+    return windowRecords
       .map((record) => ({
         bristolType: record.bristolType,
         color: record.color,
@@ -79,7 +92,7 @@ export default function TrendsScreen() {
         shape: record.shape,
         tendency: record.tendency,
       }));
-  }, [records, selectedRange]);
+  }, [windowRecords]);
   const total = Math.max(trends.total, 1);
   const hasRecords = trends.total > 0;
   const hasEnoughData = trends.total >= 5;
@@ -91,8 +104,23 @@ export default function TrendsScreen() {
       ? trends.summary
       : `${rangeLabel}记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`
     : `${rangeLabel}还没有留下记录，去记一次来看看排便规律吧。`;
+  const reportTitle = selectedRange === 7 ? "这周的状态" : selectedRange === 14 ? "双周对比" : "月度健康报告";
+  const chartTitle = selectedRange === 7 ? "本周排便波动" : selectedRange === 14 ? "排便与习惯追踪" : "30天习惯热力地图";
+  const idealCount = windowRecords.filter((record) => record.bristolType >= 3 && record.bristolType <= 5).length;
+  const wellnessScore = trends.total ? Math.min(96, Math.round(58 + (idealCount / trends.total) * 28 + Math.min(trends.total / selectedRange, 1) * 10)) : 0;
+  const insightTitle = recentAdvice?.title ?? (selectedRange === 30 && hasRecords ? "月度状态小结" : hasRecords ? "近期身体信号" : "记录还不多");
+  const insightBody =
+    recentAdvice?.advice ??
+    (hasRecords
+      ? selectedRange === 14
+        ? "把排便日期和饮食习惯放在一起看，更容易发现哪几天身体有变化。"
+        : selectedRange === 30
+          ? "坚持记录后，热力图会逐渐显出规律，适合观察长期作息和饮食影响。"
+          : "这周的数据还在积累中，先关注记录频次和常见类型变化。"
+      : dailyCopy?.trends.lowDataHint ?? "记录一次后，这里会生成近期状态、频率图和温和建议。");
 
   const countForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString()).length;
+  const recordsForDay = (date: Date) => records.filter((record) => new Date(record.recordedAt).toDateString() === date.toDateString());
 
   useEffect(() => {
     let active = true;
@@ -159,10 +187,10 @@ export default function TrendsScreen() {
           })}
         </View>
 
-        <Card style={styles.overviewCard}>
+        <Card style={styles.reportCard}>
           <View style={styles.overviewTop}>
             <View>
-              <Text style={styles.cardTitle}>{selectedRange === 7 ? "本周概览" : `${rangeLabel}概览`}</Text>
+              <Text style={styles.cardTitle}>{reportTitle}</Text>
               <Text style={styles.overviewText}>{overviewText}</Text>
             </View>
             <View style={styles.mascotFrame}>
@@ -171,43 +199,49 @@ export default function TrendsScreen() {
           </View>
           {hasRecords ? (
             <View style={styles.metricRow}>
-              <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label="记录总数" value={`${trends.total}次`} active />
-              <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label="常见类型" value={`${topType}型`} />
+              <Metric icon={<CheckSquare color={colors.surfacePure} size={22} strokeWidth={2.5} />} label={selectedRange === 30 ? "打卡次数" : "记录总数"} value={`${trends.total}次`} active />
+              <Metric icon={<TextSearch color={colors.primary} size={22} strokeWidth={2.4} />} label={selectedRange === 30 ? "状态评分" : "常见类型"} value={selectedRange === 30 ? `${wellnessScore}分` : `${topType}型`} />
               <Metric icon={<Moon color={colors.warning} size={22} strokeWidth={2.4} />} label="常见时段" value={topTimeKey ? timeLabel[topTimeKey] : "暂无"} tone="yellow" />
             </View>
           ) : null}
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>排便频率</Text>
-          <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
-          <FrequencyView countForDay={countForDay} days={trendDays} selectedRange={selectedRange} />
+        <Card style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <View>
+              <Text style={styles.cardTitle}>{chartTitle}</Text>
+              <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
+            </View>
+            {selectedRange === 30 && hasRecords ? (
+              <View style={styles.scoreBadge}>
+                <Text style={styles.scoreValue}>{wellnessScore}</Text>
+                <Text style={styles.scoreLabel}>分</Text>
+              </View>
+            ) : null}
+          </View>
+          <FrequencyView countForDay={countForDay} days={trendDays} recordsForDay={recordsForDay} selectedRange={selectedRange} />
         </Card>
 
-        {!hasEnoughData ? (
-          <Card style={styles.lowDataCard}>
-            <View style={styles.lowDataIcon}>
-              <NotebookPen color={colors.primary} size={28} strokeWidth={2.5} />
-            </View>
-            <View style={styles.lowDataCopy}>
-              <Text style={styles.lowDataTitle}>{recentAdvice?.title ?? "记录还不多"}</Text>
-              <Text style={styles.lowDataBody}>{recentAdvice?.advice ?? dailyCopy?.trends.lowDataHint ?? "再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。"}</Text>
-              <InsightObservations observations={recentAdvice?.observations} />
-            </View>
-          </Card>
-        ) : (
-          <>
-            <Card style={styles.adviceCard}>
-              <Text style={styles.adviceTitle}>{recentAdvice?.title ?? "最近建议"}</Text>
-              <Text style={styles.adviceText}>{recentAdvice?.advice ?? dailyCopy?.trends.enoughDataHint ?? "看看类型、颜色和时段有没有变化。"}</Text>
-              <InsightObservations observations={recentAdvice?.observations} />
+        <Card style={styles.insightCard}>
+          <View style={styles.insightIcon}>
+            <NotebookPen color={colors.primaryDark} size={23} strokeWidth={2.5} />
+          </View>
+          <View style={styles.insightCopy}>
+            <Text style={styles.insightTitle}>{insightTitle}</Text>
+            <Text style={styles.insightText}>{insightBody}</Text>
+            <InsightObservations observations={recentAdvice?.observations} />
+            {hasRecords ? (
               <View style={styles.adviceChips}>
-                {(recentAdvice?.chips ?? ["饮水", "作息", "饮食"]).map((chip) => (
+                {(recentAdvice?.chips ?? (selectedRange === 14 ? ["饮食", "饮水", "作息"] : ["记录", "类型", "时段"])).map((chip) => (
                   <Text key={chip} style={styles.adviceChip}>{chip}</Text>
                 ))}
               </View>
-            </Card>
+            ) : null}
+          </View>
+        </Card>
 
+        {hasRecords ? (
+          <>
             <Card style={styles.card}>
               <Text style={styles.cardTitle}>Bristol 类型分布</Text>
               <View style={styles.bristolBlock}>
@@ -252,7 +286,7 @@ export default function TrendsScreen() {
               </View>
             </Card>
           </>
-        )}
+        ) : null}
       </ScrollView>
       <TrendRangeSheet
         onClose={() => setCalendarVisible(false)}
@@ -283,21 +317,36 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
   );
 }
 
-function FrequencyView({ countForDay, days, selectedRange }: { countForDay: (date: Date) => number; days: Date[]; selectedRange: TrendWindowDays }) {
+function FrequencyView({
+  countForDay,
+  days,
+  recordsForDay,
+  selectedRange,
+}: {
+  countForDay: (date: Date) => number;
+  days: Date[];
+  recordsForDay: (date: Date) => Array<{ habits: string[] }>;
+  selectedRange: TrendWindowDays;
+}) {
   if (selectedRange === 7) {
+    const counts = days.map((day) => countForDay(day));
+    const maxCount = Math.max(...counts, 1);
     return (
       <View style={styles.frequencyClip}>
-        <View style={styles.frequencyChart}>
+        <View style={styles.weekChart}>
           {days.map((day, index) => {
-            const count = countForDay(day);
+            const count = counts[index];
             const active = count > 0;
             const isToday = index === days.length - 1;
+            const fillHeight = active ? Math.max(18, Math.round((count / maxCount) * 92)) : 0;
             return (
-              <View key={day.toISOString()} style={[styles.freqItem, styles.freqItemFit]}>
-                <Text style={[styles.freqCount, active && styles.activeText]}>{count}</Text>
-                <View style={[styles.freqBar, isToday && styles.freqBarToday, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
-                <Text style={[styles.freqDate, isToday && styles.activeText]}>{formatDay(day)}</Text>
-                <Text style={[styles.freqWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
+              <View key={day.toISOString()} style={styles.weekBarGroup}>
+                <Text style={[styles.weekBarValue, active && styles.activeText]}>{active ? count : ""}</Text>
+                <View style={[styles.weekBarTrack, isToday && styles.weekBarTrackToday]}>
+                  {active ? <View style={[styles.weekBarFill, { height: fillHeight }]} /> : null}
+                </View>
+                <Text style={[styles.weekDate, isToday && styles.activeText]}>{formatDay(day).split("/")[1]}</Text>
+                <Text style={[styles.weekLabel, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()].replace("周", "")}</Text>
               </View>
             );
           })}
@@ -306,20 +355,62 @@ function FrequencyView({ countForDay, days, selectedRange }: { countForDay: (dat
     );
   }
 
-  const columns = selectedRange === 14 ? 7 : 10;
+  const columns = 7;
   const rows = chunkDays(days, columns);
+
+  if (selectedRange === 14) {
+    return (
+      <View style={styles.calendarFrequency}>
+        <View style={styles.frequencyLegend}>
+          <Text style={styles.frequencyLegendText}>两周节点越深，代表记录越多</Text>
+          <View style={styles.legendDots}>
+            <View style={[styles.legendDot, styles.dayCellFillEmpty]} />
+            <View style={[styles.legendDot, styles.dayCellFillSingle]} />
+            <View style={[styles.legendDot, styles.dayCellFillMulti]} />
+          </View>
+        </View>
+        <View style={styles.fourteenGrid}>
+          {days.map((day, index) => {
+            const dayRecords = recordsForDay(day);
+            const count = dayRecords.length;
+            const level = activityLevel(count);
+            const isToday = index === days.length - 1;
+            const firstHabit = dayRecords.flatMap((record) => record.habits)[0];
+            return (
+              <View key={day.toISOString()} style={styles.fourteenNode}>
+                <View
+                  style={[
+                    styles.fourteenCircle,
+                    level === "empty" && styles.dayCellFillEmpty,
+                    level === "single" && styles.dayCellFillSingle,
+                    level === "multi" && styles.dayCellFillMulti,
+                    isToday && styles.dayCellToday,
+                  ]}
+                >
+                  <Text style={[styles.fourteenDate, level !== "empty" && styles.dayCellDateActive, level === "multi" && styles.dayCellTextStrong]}>{formatDayNumber(day)}</Text>
+                </View>
+                <Text style={[styles.fourteenWeek, isToday && styles.activeText]}>{isToday ? "今" : weekdays[day.getDay()].replace("周", "")}</Text>
+                {firstHabit ? <Text style={styles.habitTag} numberOfLines={1}>{shortHabitLabel(firstHabit)}</Text> : <View style={styles.habitPlaceholder} />}
+              </View>
+            );
+          })}
+        </View>
+        <Text style={styles.frequencyFootnote}>习惯标签取当天记录里的第一项，用来观察饮食与排便是否有关联。</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.calendarFrequency}>
       <View style={styles.frequencyLegend}>
-        <Text style={styles.frequencyLegendText}>{selectedRange === 14 ? "两周记录分布" : "近30天记录热力"}</Text>
+        <Text style={styles.frequencyLegendText}>近30天记录热力</Text>
         <View style={styles.legendDots}>
           <View style={[styles.legendDot, styles.dayCellFillEmpty]} />
           <View style={[styles.legendDot, styles.dayCellFillSingle]} />
           <View style={[styles.legendDot, styles.dayCellFillMulti]} />
         </View>
       </View>
-      <View style={[styles.dayGrid, selectedRange === 14 ? styles.dayGridFourteen : styles.dayGridThirty]}>
+      <View style={[styles.dayGrid, styles.dayGridThirty]}>
         {rows.map((row, rowIndex) => (
           <View key={`row-${rowIndex}`} style={styles.dayGridRow}>
             {row.map((day, columnIndex) => {
@@ -331,7 +422,7 @@ function FrequencyView({ countForDay, days, selectedRange }: { countForDay: (dat
                   key={day.toISOString()}
                   style={[
                     styles.dayCell,
-                    selectedRange === 14 ? styles.dayCellFourteen : styles.dayCellThirty,
+                    styles.dayCellThirty,
                     level === "empty" && styles.dayCellFillEmpty,
                     level === "single" && styles.dayCellFillSingle,
                     level === "multi" && styles.dayCellFillMulti,
@@ -341,18 +432,19 @@ function FrequencyView({ countForDay, days, selectedRange }: { countForDay: (dat
                   <Text
                     style={[
                       styles.dayCellDate,
-                      selectedRange === 30 && styles.dayCellDateCompact,
+                      styles.dayCellDateCompact,
                       level !== "empty" && styles.dayCellDateActive,
                       level === "multi" && styles.dayCellTextStrong,
                     ]}
                   >
                     {formatDayNumber(day)}
                   </Text>
-                  {selectedRange === 14 ? <Text style={[styles.dayCellWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()].replace("周", "")}</Text> : null}
-                  {selectedRange === 14 && count > 0 ? <Text style={[styles.dayCellCount, level === "multi" && styles.dayCellTextStrong]}>{count}</Text> : null}
                 </View>
               );
             })}
+            {Array.from({ length: columns - row.length }).map((_, fillerIndex) => (
+              <View key={`filler-${rowIndex}-${fillerIndex}`} style={[styles.dayCell, styles.dayCellThirty, styles.dayCellFiller]} />
+            ))}
           </View>
         ))}
       </View>
@@ -469,6 +561,11 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     textAlign: "center",
   },
+  reportCard: {
+    backgroundColor: colors.surface,
+    borderColor: "rgba(137,181,154,0.18)",
+    overflow: "hidden",
+  },
   overviewCard: {
     overflow: "hidden",
   },
@@ -489,6 +586,15 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: spacing.md,
+  },
+  chartCard: {
+    gap: spacing.lg,
+    overflow: "hidden",
+  },
+  chartHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   cardTitle: {
     color: colors.text,
@@ -552,8 +658,62 @@ const styles = StyleSheet.create({
   },
   cardHint: {
     color: colors.muted,
-    fontSize: 15,
-    marginTop: -spacing.xs,
+    fontSize: 13,
+    marginTop: spacing.xs,
+  },
+  scoreBadge: {
+    alignItems: "baseline",
+    backgroundColor: colors.primaryMuted,
+    borderColor: "rgba(137,181,154,0.45)",
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  scoreValue: {
+    color: colors.primaryDark,
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  scoreLabel: {
+    color: colors.primaryDark,
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  insightCard: {
+    alignItems: "flex-start",
+    backgroundColor: colors.surfacePure,
+    borderColor: "rgba(137,181,154,0.24)",
+    flexDirection: "row",
+    gap: spacing.md,
+    shadowColor: colors.shadow,
+    shadowOffset: { height: 10, width: 0 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+  },
+  insightIcon: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 18,
+    height: 42,
+    justifyContent: "center",
+    width: 42,
+  },
+  insightCopy: {
+    flex: 1,
+  },
+  insightTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  insightText: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: spacing.xs,
   },
   lowDataCard: {
     alignItems: "center",
@@ -638,6 +798,54 @@ const styles = StyleSheet.create({
   frequencyClip: {
     marginHorizontal: -4,
   },
+  weekChart: {
+    alignItems: "flex-end",
+    flexDirection: "row",
+    height: 166,
+    justifyContent: "space-between",
+    minWidth: "100%",
+    paddingHorizontal: 4,
+    paddingTop: 8,
+  },
+  weekBarGroup: {
+    alignItems: "center",
+    flex: 1,
+  },
+  weekBarValue: {
+    color: colors.subtle,
+    fontSize: 12,
+    fontWeight: "900",
+    height: 18,
+  },
+  weekBarTrack: {
+    alignItems: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: radii.pill,
+    height: 100,
+    justifyContent: "flex-end",
+    overflow: "hidden",
+    width: 14,
+  },
+  weekBarTrackToday: {
+    borderColor: colors.primary,
+    borderWidth: 1,
+  },
+  weekBarFill: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    width: "100%",
+  },
+  weekDate: {
+    color: colors.subtle,
+    fontSize: 11,
+    fontWeight: "800",
+    marginTop: spacing.md,
+  },
+  weekLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 2,
+  },
   frequencyChart: {
     alignItems: "flex-end",
     flexDirection: "row",
@@ -703,6 +911,55 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
+  fourteenGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  fourteenNode: {
+    alignItems: "center",
+    marginBottom: 12,
+    width: "11.75%",
+  },
+  fourteenCircle: {
+    alignItems: "center",
+    borderColor: "transparent",
+    borderRadius: 17,
+    borderWidth: 1.5,
+    height: 34,
+    justifyContent: "center",
+    width: 34,
+  },
+  fourteenDate: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  fourteenWeek: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    marginTop: 5,
+  },
+  habitTag: {
+    backgroundColor: colors.surfacePure,
+    borderColor: colors.border,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    color: colors.text,
+    fontSize: 9,
+    fontWeight: "800",
+    marginTop: 4,
+    maxWidth: 42,
+    overflow: "hidden",
+    paddingHorizontal: 3,
+    paddingVertical: 2,
+    textAlign: "center",
+  },
+  habitPlaceholder: {
+    height: 17,
+    marginTop: 4,
+  },
   legendDots: {
     flexDirection: "row",
     gap: 5,
@@ -740,6 +997,9 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 11,
     flex: 1,
+  },
+  dayCellFiller: {
+    backgroundColor: "transparent",
   },
   dayCellFillEmpty: {
     backgroundColor: colors.surfaceSoft,
