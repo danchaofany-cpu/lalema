@@ -8,7 +8,6 @@ import { fetchDailyCopy } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
-import { ModalDepthContent } from "../src/components/ModalDepthContent";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
 import { Card } from "../src/components/ui";
@@ -58,7 +57,17 @@ export default function HomeScreen() {
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalyzeResult | null>(null);
   const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
+  const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
+  const depth = useRef(new Animated.Value(0)).current;
+
+  const setDepth = (active: boolean) => {
+    Animated.timing(depth, {
+      duration: 420,
+      toValue: active ? 1 : 0,
+      useNativeDriver: true,
+    }).start();
+  };
 
   useEffect(() => {
     let active = true;
@@ -85,16 +94,19 @@ export default function HomeScreen() {
     setVisionResult(null);
     setSelectedPhotoUri(null);
     setRecordSheetVisible(true);
+    setDepth(true);
   };
 
   const openHistorySheet = (recordId: string | null = null) => {
     setSelectedHistoryRecordId(recordId);
     setHistoryVisible(true);
+    setDepth(true);
   };
 
   const closeHistorySheet = () => {
     setHistoryVisible(false);
     setSelectedHistoryRecordId(null);
+    setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible);
   };
 
   const closeRecordSheet = () => {
@@ -102,18 +114,21 @@ export default function HomeScreen() {
     setTimerDuration(null);
     setSelectedPhotoUri(null);
     setVisionResult(null);
+    setDepth(timerRunning);
   };
 
   const closePhotoChoice = () => {
     setPhotoChoiceVisible(false);
     setPhotoError("");
     setIsPickingPhoto(false);
+    setDepth(timerRunning || recordSheetVisible || scannerVisible);
   };
 
   const openPhotoChoice = () => {
     setPhotoError("");
     setIsPickingPhoto(false);
     setPhotoChoiceVisible(true);
+    setDepth(true);
   };
 
   const startAiFlow = async (photoUri: string) => {
@@ -125,6 +140,7 @@ export default function HomeScreen() {
       title: "正在识别照片...",
     });
     setScannerVisible(true);
+    setDepth(true);
     await waitForProcessingOverlay();
 
     try {
@@ -199,28 +215,34 @@ export default function HomeScreen() {
     }
   };
 
-  const onTimerRunningChange = (_running: boolean) => {};
+  const onTimerRunningChange = (running: boolean) => {
+    setTimerRunning(running);
+    setDepth(running || recordSheetVisible || scannerVisible);
+  };
+
+  const scale = depth.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] });
+  const translateY = depth.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>今日</Text>
-            <Text style={styles.subtitle}>{formatDate(today)} / {weekdays[today.getDay()]}</Text>
-          </View>
-          <View style={styles.headerRight}>
-            <Text style={styles.greeting}>上午好</Text>
-            <Text style={styles.headerHint}>{dailyCopy?.home.subtitle ?? "顺手记一下身体信号"}</Text>
-            <View style={styles.weekDots}>
-              {Array.from({ length: 7 }).map((_, index) => (
-                <View key={index} style={[styles.weekDot, index < Math.min(records.length, 2) && styles.weekDotActive]} />
-              ))}
+      <Animated.View style={[styles.depthWrapper, { transform: [{ scale }, { translateY }] }]}>
+        <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.title}>今日</Text>
+              <Text style={styles.subtitle}>{formatDate(today)} / {weekdays[today.getDay()]}</Text>
+            </View>
+            <View style={styles.headerRight}>
+              <Text style={styles.greeting}>上午好</Text>
+              <Text style={styles.headerHint}>{dailyCopy?.home.subtitle ?? "顺手记一下身体信号"}</Text>
+              <View style={styles.weekDots}>
+                {Array.from({ length: 7 }).map((_, index) => (
+                  <View key={index} style={[styles.weekDot, index < Math.min(records.length, 2) && styles.weekDotActive]} />
+                ))}
+              </View>
             </View>
           </View>
-        </View>
 
-        <ModalDepthContent style={styles.depthWrapper}>
           <View style={styles.actionGrid}>
             <ActionCard
               Icon={Edit3}
@@ -272,8 +294,8 @@ export default function HomeScreen() {
               </View>
             )}
           </Card>
-        </ModalDepthContent>
-      </ScrollView>
+        </ScrollView>
+      </Animated.View>
 
       <PhotoAssistSheet
         error={photoError}
@@ -293,6 +315,7 @@ export default function HomeScreen() {
         onEditRecord={(record) => {
           setHistoryVisible(false);
           setSelectedHistoryRecordId(null);
+          setDepth(timerRunning);
           router.push(`/records/${record.id}` as Href);
         }}
         onSelectRecord={setSelectedHistoryRecordId}
