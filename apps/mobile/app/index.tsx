@@ -1,9 +1,10 @@
 import { type Href, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { createMockVisionAnalysis, type DailyCopyResponse, type VisionAnalyzeResult } from "@lalema/shared";
+import LottieView from "lottie-react-native";
 import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fetchDailyCopy } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
@@ -19,6 +20,7 @@ const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "�
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const loadingAnimation = require("../assets/loading/pacman-loading.json");
 const waitForStatusPaint = () =>
   new Promise<void>((resolve) => {
     requestAnimationFrame(() => {
@@ -380,16 +382,18 @@ function PhotoProcessingOverlay({ message, title, visible }: { message: string; 
   const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.42, 0.9] });
 
   return (
-    <View style={styles.processingOverlay}>
-      <View style={styles.processingCard}>
-        <View style={styles.processingIconWrap}>
-          <Animated.View style={[styles.processingPulse, { opacity, transform: [{ scale }] }]} />
-          <ActivityIndicator color={colors.surfacePure} size="large" />
+    <Modal animationType="fade" onRequestClose={() => {}} statusBarTranslucent transparent visible={visible}>
+      <View style={styles.processingOverlay}>
+        <View style={styles.processingCard}>
+          <View style={styles.processingIconWrap}>
+            <Animated.View style={[styles.processingPulse, { opacity, transform: [{ scale }] }]} />
+            <LottieView autoPlay loop source={loadingAnimation} style={styles.processingLottie} />
+          </View>
+          <Text style={styles.processingTitle}>{title}</Text>
+          <Text style={styles.processingMessage}>{message}</Text>
         </View>
-        <Text style={styles.processingTitle}>{title}</Text>
-        <Text style={styles.processingMessage}>{message}</Text>
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -609,12 +613,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   processingOverlay: {
-    ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     backgroundColor: "rgba(31,31,31,0.5)",
+    flex: 1,
     justifyContent: "center",
     paddingHorizontal: spacing.xl,
-    zIndex: 30,
   },
   processingCard: {
     alignItems: "center",
@@ -632,19 +635,20 @@ const styles = StyleSheet.create({
   },
   processingIconWrap: {
     alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: 34,
-    height: 68,
+    height: 96,
     justifyContent: "center",
     marginBottom: spacing.xs,
-    overflow: "hidden",
     position: "relative",
-    width: 68,
+    width: 96,
   },
   processingPulse: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.primaryDark,
-    borderRadius: 34,
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 48,
+  },
+  processingLottie: {
+    height: 88,
+    width: 88,
   },
   processingTitle: {
     color: colors.text,
