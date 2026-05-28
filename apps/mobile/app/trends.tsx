@@ -179,7 +179,7 @@ export default function TrendsScreen() {
                 return (
                   <View key={day.toISOString()} style={[styles.freqItem, selectedRange === 7 ? styles.freqItemFit : styles.freqItemScroll]}>
                     <Text style={[styles.freqCount, active && styles.activeText]}>{count}</Text>
-                    <View style={[styles.freqBar, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
+                    <View style={[styles.freqBar, isToday && styles.freqBarToday, active && styles.freqBarActive, count > 1 && styles.freqBarTall]} />
                     <Text style={[styles.freqDate, isToday && styles.activeText]}>{formatDay(day)}</Text>
                     <Text style={[styles.freqWeek, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()]}</Text>
                   </View>
@@ -195,8 +195,9 @@ export default function TrendsScreen() {
               <NotebookPen color={colors.primary} size={28} strokeWidth={2.5} />
             </View>
             <View style={styles.lowDataCopy}>
-              <Text style={styles.lowDataTitle}>记录还不多</Text>
+              <Text style={styles.lowDataTitle}>{recentAdvice?.title ?? "记录还不多"}</Text>
               <Text style={styles.lowDataBody}>{recentAdvice?.advice ?? dailyCopy?.trends.lowDataHint ?? "再连续记录几天后，类型分布、颜色变化和常见时段会更有参考价值。现在先把每次记录留住就很好。"}</Text>
+              <InsightObservations observations={recentAdvice?.observations} />
             </View>
           </Card>
         ) : (
@@ -204,6 +205,7 @@ export default function TrendsScreen() {
             <Card style={styles.adviceCard}>
               <Text style={styles.adviceTitle}>{recentAdvice?.title ?? "最近建议"}</Text>
               <Text style={styles.adviceText}>{recentAdvice?.advice ?? dailyCopy?.trends.enoughDataHint ?? "看看类型、颜色和时段有没有变化。"}</Text>
+              <InsightObservations observations={recentAdvice?.observations} />
               <View style={styles.adviceChips}>
                 {(recentAdvice?.chips ?? ["饮水", "作息", "饮食"]).map((chip) => (
                   <Text key={chip} style={styles.adviceChip}>{chip}</Text>
@@ -282,6 +284,23 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
           {label}
         </Text>
       </View>
+    </View>
+  );
+}
+
+function InsightObservations({ observations }: { observations?: string[] }) {
+  if (!observations?.length) {
+    return null;
+  }
+
+  return (
+    <View style={styles.observationList}>
+      {observations.slice(0, 2).map((item) => (
+        <View key={item} style={styles.observationItem}>
+          <View style={styles.observationDot} />
+          <Text style={styles.observationText}>{item}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -505,6 +524,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
   },
+  observationList: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  observationItem: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  observationDot: {
+    backgroundColor: colors.primary,
+    borderRadius: 4,
+    height: 8,
+    width: 8,
+  },
+  observationText: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 19,
+  },
   adviceChips: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -557,6 +598,11 @@ const styles = StyleSheet.create({
     height: 36,
     marginTop: spacing.sm,
     width: 14,
+  },
+  freqBarToday: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
+    borderWidth: 1,
   },
   freqBarActive: {
     backgroundColor: colors.primary,

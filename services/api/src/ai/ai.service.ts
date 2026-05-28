@@ -3,7 +3,7 @@ import { buildTrendWindow, type DailyCopyResponse, type RecentAdviceRequest, typ
 import { OpenAiCompatibleClient, readLlmApiKey, readLlmBaseUrl } from "./openAiCompatibleClient";
 
 type RawDailyCopy = Partial<DailyCopyResponse>;
-type RawRecentAdvice = Partial<Pick<RecentAdviceResponse, "advice" | "chips" | "title">>;
+type RawRecentAdvice = Partial<Pick<RecentAdviceResponse, "advice" | "chips" | "observations" | "title" | "todayHint">>;
 
 const validWindowDays = new Set<TrendWindowDays>([7, 14, 30]);
 const disclaimer = "轻量观察，不做诊断；如果持续不舒服，请结合自身情况及时关注。";
@@ -27,25 +27,29 @@ export class AiService {
   async getRecentAdvice(request: RecentAdviceRequest): Promise<RecentAdviceResponse> {
     const windowDays = normalizeWindowDays(request.windowDays);
     const records = Array.isArray(request.records) ? request.records.slice(0, 90) : [];
+    const fallback = createFallbackAdvice(records, windowDays);
 
     if (!this.shouldUseModel()) {
-      return createFallbackAdvice(records, windowDays);
+      return fallback;
     }
 
     try {
       const client = this.createClient();
       const model = readTextModel();
+      const metrics = createAdviceMetrics(records, windowDays);
       const raw = await client.createJsonCompletion<RawRecentAdvice>(model, [
         {
           role: "system",
           content:
-            "你是排便记录 App 的趋势文案助手。只根据用户记录做轻量观察，不诊断疾病，不制造焦虑。必须只返回 JSON。",
+            "你是排便记录 App 的趋势文案助手。只根据结构化记录做轻量观察，不诊断疾病，不制造焦虑。必须只返回 JSON。",
         },
         {
           role: "user",
           content: JSON.stringify({
-            task: "请基于最近记录生成中文建议。JSON 字段：title、advice、chips。advice 80 字以内，语气温和。",
+            task:
+              "请基于最近记录生成中文趋势洞察。JSON 字段：title、advice、todayHint、observations、chips。title 12字以内，advice 80字以内，todayHint 28字以内，observations 2条且每条24字以内，chips最多4个。语气温和，不要诊断。",
             windowDays,
+            metrics,
             records,
           }),
         },
@@ -53,12 +57,14 @@ export class AiService {
 
       return {
         generatedAt: new Date().toISOString(),
-        provider: "openai-compatible",
+        provider: readTextProviderId(),
         model,
         windowDays,
         sourceRecordCount: records.length,
-        title: normalizeText(raw.title, "最近建议", 16),
-        advice: normalizeText(raw.advice, createFallbackAdvice(records, windowDays).advice, 120),
+        title: normalizeText(raw.title, fallback.title, 16),
+        advice: normalizeText(raw.advice, fallback.advice, 120),
+        todayHint: normalizeText(raw.todayHint, fallback.todayHint, 36),
+        observations: normalizeObservations(raw.observations, fallback.observations),
         chips: normalizeChips(raw.chips),
         disclaimer,
       };
@@ -98,7 +104,7 @@ export class AiService {
   }
 
   private shouldUseModel() {
-    const provider = process.env.AI_TEXT_PROVIDER ?? process.env.TEXT_LLM_PROVIDER ?? process.env.LLM_PROVIDER ?? "mock";
+    const provider = readTextProvider();
     return (provider === "openai" || provider === "openai-compatible" || provider === "deepseek") && Boolean(readTextApiKey());
   }
 
@@ -117,9 +123,13 @@ export class AiService {
 
 const readTextApiKey = () => process.env.TEXT_LLM_API_KEY ?? process.env.DEEPSEEK_API_KEY ?? readLlmApiKey();
 
-const readTextBaseUrl = () => process.env.TEXT_LLM_BASE_URL ?? process.env.DEEPSEEK_BASE_URL ?? readLlmBaseUrl();
+const readTextProvider = () => process.env.AI_TEXT_PROVIDER ?? process.env.TEXT_LLM_PROVIDER ?? process.env.LLM_PROVIDER ?? "mock";
 
-const readTextModel = () => process.env.TEXT_LLM_MODEL ?? process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+const readTextProviderId = () => (readTextProvider() === "deepseek" ? "deepseek" : "openai-compatible");
+
+const readTextBaseUrl = () => process.env.TEXT_LLM_BASE_URL ?? process.env.DEEPSEEK_BASE_URL ?? (readTextProvider() === "deepseek" ? "https://api.deepseek.com" : readLlmBaseUrl());
+
+const readTextModel = () => process.env.TEXT_LLM_MODEL ?? process.env.LLM_TEXT_MODEL ?? process.env.OPENAI_TEXT_MODEL ?? (readTextProvider() === "deepseek" ? "deepseek-chat" : "gpt-4o-mini");
 
 const readTextJsonMode = () => {
   const value = process.env.TEXT_LLM_JSON_MODE ?? process.env.LLM_JSON_MODE;
@@ -201,33 +211,18 @@ const mergeDailyCopy = (dateKey: string, raw: RawDailyCopy, model: string): Dail
 };
 
 const createFallbackAdvice = (records: RecentAdviceRequest["records"], windowDays: TrendWindowDays): RecentAdviceResponse => {
-  const trends = buildTrendWindow(
-    records.map((record, index) => ({
-      ...record,
-      id: `advice_${index}`,
-      userId: "guest",
-      inputType: "manual",
-      confidence: 1,
-      aiExplanation: "",
-      userEdited: true,
-      photoLocalUri: null,
-      photoRemoteKey: null,
-      photoRetention: "no_upload",
-      notes: "",
-      deviceId: "guest-device",
-      syncStatus: "pending",
-      lastSyncedAt: null,
-      createdAt: record.recordedAt,
-      updatedAt: record.recordedAt,
-      deletedAt: null,
-    })),
-    windowDays,
-  );
+  const metrics = createAdviceMetrics(records, windowDays);
 
   const advice =
     records.length < 5
       ? "记录还不多，先继续顺手记录几天。等数据多一点后，类型、颜色和时间变化会更容易看出来。"
-      : `${trends.summary} 可以重点留意饮水、作息和饮食变化是否经常一起出现。`;
+      : `${metrics.summary} 可以重点留意饮水、作息和饮食变化是否经常一起出现。`;
+
+  const todayHint = metrics.todayCount > 0
+    ? `今天已记录 ${metrics.todayCount} 次，趋势会同步更新。`
+    : records.length < 5
+      ? "今天还没记录，先留下一条简单记录。"
+      : "今天还没记录，记录后会更新趋势。";
 
   return {
     generatedAt: new Date().toISOString(),
@@ -237,9 +232,60 @@ const createFallbackAdvice = (records: RecentAdviceRequest["records"], windowDay
     sourceRecordCount: records.length,
     title: records.length < 5 ? "先继续记录" : "最近观察",
     advice,
+    todayHint,
+    observations: createFallbackObservations(metrics, windowDays),
     chips: records.length < 5 ? ["继续记录", "不用焦虑"] : ["饮水", "作息", "饮食"],
     disclaimer,
   };
+};
+
+const createAdviceMetrics = (records: RecentAdviceRequest["records"], windowDays: TrendWindowDays) => {
+  const trendRecords = records.map((record, index) => ({
+    ...record,
+    id: `advice_${index}`,
+    userId: "guest",
+    inputType: "manual" as const,
+    confidence: 1,
+    aiExplanation: "",
+    userEdited: true,
+    photoLocalUri: null,
+    photoRemoteKey: null,
+    photoRetention: "no_upload" as const,
+    notes: "",
+    deviceId: "guest-device",
+    syncStatus: "pending" as const,
+    lastSyncedAt: null,
+    createdAt: record.recordedAt,
+    updatedAt: record.recordedAt,
+    deletedAt: null,
+  }));
+  const trends = buildTrendWindow(trendRecords, windowDays);
+  const todayKey = new Date().toDateString();
+  const todayCount = records.filter((record) => new Date(record.recordedAt).toDateString() === todayKey).length;
+  const topType = (Object.entries(trends.bristolDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "4") as string;
+  const topTendency = Object.entries(trends.tendencyDistribution).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "正常";
+
+  return {
+    windowDays,
+    total: trends.total,
+    todayCount,
+    summary: trends.summary,
+    topType,
+    topTendency,
+    bristolDistribution: trends.bristolDistribution,
+    tendencyDistribution: trends.tendencyDistribution,
+    timeOfDayDistribution: trends.timeOfDayDistribution,
+  };
+};
+
+const createFallbackObservations = (metrics: ReturnType<typeof createAdviceMetrics>, windowDays: TrendWindowDays) => {
+  if (metrics.total === 0) {
+    return [`近${windowDays}天还没有记录`, "先完成一次记录再看趋势"];
+  }
+  if (metrics.total < 5) {
+    return [`近${windowDays}天已有 ${metrics.total} 次记录`, "样本还少，继续记录更有参考"];
+  }
+  return [metrics.summary.replace(/。$/, ""), `常见类型是 Bristol ${metrics.topType} 型`];
 };
 
 const normalizeText = (value: unknown, fallback: string, maxLength: number) => {
@@ -254,6 +300,19 @@ const normalizeChips = (value: unknown) => {
     return ["饮水", "作息"];
   }
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim().slice(0, 8)).slice(0, 4);
+};
+
+const normalizeObservations = (value: unknown, fallback: string[]) => {
+  if (!Array.isArray(value)) {
+    return fallback;
+  }
+
+  const observations = value
+    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    .map((item) => item.trim().slice(0, 28))
+    .slice(0, 2);
+
+  return observations.length ? observations : fallback;
 };
 
 const hash = (value: string) => {

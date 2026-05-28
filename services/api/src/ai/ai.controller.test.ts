@@ -51,6 +51,8 @@ describe("AiController", () => {
       .expect(({ body }) => {
         expect(body.provider).toBe("mock-ai");
         expect(body.advice).toContain("记录");
+        expect(body.todayHint).toContain("记录");
+        expect(body.observations.length).toBeGreaterThan(0);
         expect(body.disclaimer).toContain("不做诊断");
       });
   });

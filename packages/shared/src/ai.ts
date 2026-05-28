@@ -1,7 +1,7 @@
 import type { BowelRecord } from "./records";
 import type { TrendWindowDays } from "./trends";
 
-export type AiProviderId = "mock-ai" | "openai-compatible";
+export type AiProviderId = "mock-ai" | "openai-compatible" | "deepseek";
 
 export type DailyCopyResponse = {
   date: string;
@@ -42,6 +42,8 @@ export type RecentAdviceResponse = {
   sourceRecordCount: number;
   title: string;
   advice: string;
+  todayHint: string;
+  observations: string[];
   chips: string[];
   disclaimer: string;
 };

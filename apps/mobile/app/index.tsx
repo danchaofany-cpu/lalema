@@ -1,10 +1,10 @@
 import { type Href, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { createMockVisionAnalysis, type BowelRecord, type DailyCopyResponse, type VisionAnalyzeResult } from "@lalema/shared";
+import { createMockVisionAnalysis, type BowelRecord, type DailyCopyResponse, type RecentAdviceResponse, type VisionAnalyzeResult } from "@lalema/shared";
 import { Camera, Edit3, ImagePlus, Smile, Trash2, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { fetchDailyCopy } from "../src/api/aiClient";
+import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
@@ -46,6 +46,23 @@ export default function HomeScreen() {
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
   const today = new Date();
   const todayRecords = useMemo(() => records.filter((record) => isSameDay(new Date(record.recordedAt), today)), [records, today]);
+  const adviceRecords = useMemo(() => {
+    const end = Date.now();
+    const start = end - 7 * 24 * 60 * 60 * 1000;
+    return records
+      .filter((record) => {
+        const recordedAt = new Date(record.recordedAt).getTime();
+        return recordedAt >= start && recordedAt <= end;
+      })
+      .map((record) => ({
+        bristolType: record.bristolType,
+        color: record.color,
+        habits: record.habits,
+        recordedAt: record.recordedAt,
+        shape: record.shape,
+        tendency: record.tendency,
+      }));
+  }, [records]);
   const hideProcessing = useProcessingOverlayStore((state) => state.hide);
   const showProcessing = useProcessingOverlayStore((state) => state.show);
   const [recordSheetVisible, setRecordSheetVisible] = useState(false);
@@ -60,6 +77,7 @@ export default function HomeScreen() {
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [visionResult, setVisionResult] = useState<VisionAnalyzeResult | null>(null);
   const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
+  const [recentAdvice, setRecentAdvice] = useState<RecentAdviceResponse | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
   const depth = useRef(new Animated.Value(0)).current;
@@ -90,6 +108,25 @@ export default function HomeScreen() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchRecentAdvice({ records: adviceRecords, windowDays: 7 })
+      .then((advice) => {
+        if (active) {
+          setRecentAdvice(advice);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRecentAdvice(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [adviceRecords]);
 
   const openManualSheet = (durationSeconds: number | null = null) => {
     setAiPrefill(false);
@@ -244,7 +281,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.headerRight}>
               <Text style={styles.greeting}>上午好</Text>
-              <Text style={styles.headerHint}>{dailyCopy?.home.subtitle ?? "顺手记一下身体信号"}</Text>
+              <Text style={styles.headerHint}>{recentAdvice?.todayHint ?? dailyCopy?.home.subtitle ?? "顺手记一下身体信号"}</Text>
               <View style={styles.weekDots}>
                 {Array.from({ length: 7 }).map((_, index) => (
                   <View key={index} style={[styles.weekDot, index < Math.min(records.length, 2) && styles.weekDotActive]} />
@@ -293,7 +330,7 @@ export default function HomeScreen() {
             ) : (
               <View style={styles.emptyState}>
                 <Smile color={colors.primary} size={32} strokeWidth={2.3} />
-                <Text style={styles.emptyText}>{dailyCopy?.home.emptyState ?? "今天还没有记录。可以手动记一次，或先开启计时器。"}</Text>
+                <Text style={styles.emptyText}>{recentAdvice?.todayHint ?? dailyCopy?.home.emptyState ?? "今天还没有记录。可以手动记一次，或先开启计时器。"}</Text>
               </View>
             )}
           </Card>
