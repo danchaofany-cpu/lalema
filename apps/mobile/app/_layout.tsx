@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
 import { ProcessingOverlay } from "../src/components/ProcessingOverlay";
 import { useRecordsStore } from "../src/store/recordsStore";
+import { useSheetDepthStore } from "../src/store/sheetDepthStore";
 import { colors } from "../src/theme";
 
 const tabs = [
@@ -66,6 +67,7 @@ function PrototypeTabBar({ descriptors, navigation, state }: any) {
 export default function Layout() {
   const hydrate = useRecordsStore((state) => state.hydrate);
   const isHydrated = useRecordsStore((state) => state.isHydrated);
+  const sheetDepth = useSheetDepthStore((state) => state.depth);
 
   useEffect(() => {
     void hydrate();
@@ -81,25 +83,36 @@ export default function Layout() {
 
   return (
     <View style={styles.root}>
-      <Tabs
-        tabBar={(props) => <PrototypeTabBar {...props} />}
-        screenOptions={{
-          headerShown: false,
-        }}
+      <View
+        style={[
+          styles.mainContent,
+          {
+            borderRadius: 28 * sheetDepth,
+            transform: [{ scale: 1 - sheetDepth * 0.08 }, { translateY: -8 * sheetDepth }],
+          },
+        ]}
       >
-        <Tabs.Screen name="index" options={{ title: "今日" }} />
-        <Tabs.Screen name="trends" options={{ title: "趋势" }} />
-        <Tabs.Screen name="profile" options={{ title: "我的" }} />
-        <Tabs.Screen name="knowledge" options={{ href: null }} />
-        <Tabs.Screen name="record" options={{ href: null }} />
-        <Tabs.Screen name="history" options={{ href: null }} />
-        <Tabs.Screen name="records/[id]" options={{ href: null }} />
-        <Tabs.Screen name="privacy" options={{ href: null }} />
-        <Tabs.Screen name="ai-info" options={{ href: null }} />
-        <Tabs.Screen name="about" options={{ href: null }} />
-        <Tabs.Screen name="reminder-info" options={{ href: null }} />
-        <Tabs.Screen name="support" options={{ href: null }} />
-      </Tabs>
+        <Tabs
+          tabBar={(props) => <PrototypeTabBar {...props} />}
+          screenOptions={{
+            headerShown: false,
+          }}
+        >
+          <Tabs.Screen name="index" options={{ title: "今日" }} />
+          <Tabs.Screen name="trends" options={{ title: "趋势" }} />
+          <Tabs.Screen name="profile" options={{ title: "我的" }} />
+          <Tabs.Screen name="knowledge" options={{ href: null }} />
+          <Tabs.Screen name="record" options={{ href: null }} />
+          <Tabs.Screen name="history" options={{ href: null }} />
+          <Tabs.Screen name="records/[id]" options={{ href: null }} />
+          <Tabs.Screen name="privacy" options={{ href: null }} />
+          <Tabs.Screen name="ai-info" options={{ href: null }} />
+          <Tabs.Screen name="about" options={{ href: null }} />
+          <Tabs.Screen name="reminder-info" options={{ href: null }} />
+          <Tabs.Screen name="support" options={{ href: null }} />
+        </Tabs>
+        <View pointerEvents="none" style={[styles.depthDimmer, { opacity: sheetDepth * 0.1 }]} />
+      </View>
       <ProcessingOverlay />
     </View>
   );
@@ -107,7 +120,17 @@ export default function Layout() {
 
 const styles = StyleSheet.create({
   root: {
+    backgroundColor: "#111111",
     flex: 1,
+  },
+  mainContent: {
+    backgroundColor: colors.background,
+    flex: 1,
+    overflow: "hidden",
+  },
+  depthDimmer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "#000000",
   },
   loading: {
     alignItems: "center",

@@ -43,7 +43,6 @@ export function AiScanningSheet({ message = "正在提取图像特征，请稍�
 
   return (
     <BottomSheetModal dimOpacity={0.24} intensity={20} sheetStyle={styles.sheet} visible={visible}>
-          <View style={styles.handle} />
           <Text style={styles.title}>{title}</Text>
           <View style={styles.scanner}>
             <Animated.View style={[styles.scanLine, { transform: [{ translateY }] }]} />
@@ -60,14 +59,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 32,
     maxHeight: "88%",
     padding: spacing.xl,
-  },
-  handle: {
-    alignSelf: "center",
-    backgroundColor: "#D1D1D6",
-    borderRadius: 2,
-    height: 4,
-    marginBottom: spacing.xl,
-    width: 40,
   },
   title: {
     color: colors.text,

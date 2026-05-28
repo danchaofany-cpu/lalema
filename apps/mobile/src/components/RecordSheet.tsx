@@ -153,7 +153,6 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
 
   return (
     <BottomSheetModal onClose={onClose} sheetStyle={styles.sheet} visible={visible}>
-        <View style={styles.handle} />
         {aiPrefill ? (
           <View style={[styles.aiBanner, aiNeedsManualReview && styles.aiBannerWarning]}>
             <View style={styles.aiBannerRow}>
@@ -335,14 +334,6 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     position: "absolute",
     right: 0,
-  },
-  handle: {
-    alignSelf: "center",
-    backgroundColor: "#D1D1D6",
-    borderRadius: 2,
-    height: 4,
-    marginBottom: spacing.lg,
-    width: 40,
   },
   title: {
     color: colors.text,

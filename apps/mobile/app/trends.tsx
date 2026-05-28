@@ -289,7 +289,6 @@ function Metric({ icon, label, value, active = false, tone = "green" }: { icon: 
 function TrendRangeSheet({ onClose, onSelect, selectedRange, visible }: { onClose: () => void; onSelect: (range: TrendWindowDays) => void; selectedRange: TrendWindowDays; visible: boolean }) {
   return (
     <BottomSheetModal dimOpacity={0.2} intensity={16} onClose={onClose} sheetStyle={styles.calendarSheet} visible={visible}>
-        <View style={styles.calendarHandle} />
         <Text style={styles.calendarTitle}>统计范围</Text>
         <Text style={styles.calendarDesc}>当前统计截止到今天。选择一个时间范围，趋势页会同步刷新。</Text>
         <View style={styles.calendarOptions}>
@@ -683,14 +682,6 @@ const styles = StyleSheet.create({
     shadowColor: colors.shadow,
     shadowOpacity: 0.2,
     shadowRadius: 24,
-  },
-  calendarHandle: {
-    alignSelf: "center",
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    height: 4,
-    marginBottom: spacing.lg,
-    width: 42,
   },
   calendarTitle: {
     color: colors.text,

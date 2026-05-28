@@ -65,7 +65,6 @@ export function HistorySheet({ onClose, onEditRecord, onSelectRecord, records, s
 
   return (
     <BottomSheetModal dimOpacity={0.2} onClose={onClose} sheetStyle={styles.sheet} visible={visible}>
-        <View style={styles.handle} />
         <Animated.View style={[styles.sheetContent, { opacity: contentProgress, transform: [{ translateY: contentTranslateY }] }]}>
           {showDetail && selectedRecord ? (
             <RecordDetail record={selectedRecord} onBack={() => onSelectRecord(null)} onClose={onClose} onEdit={onEditRecord} />
@@ -327,14 +326,6 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     position: "absolute",
     right: 0,
-  },
-  handle: {
-    alignSelf: "center",
-    backgroundColor: "#D1D1D6",
-    borderRadius: 2,
-    height: 4,
-    marginBottom: spacing.lg,
-    width: 40,
   },
   sheetContent: {
     flexShrink: 1,
