@@ -199,6 +199,20 @@ export default function HomeScreen() {
       message: "正在压缩并上传照片，保存前你仍然可以手动确认。",
       title: "正在识别照片...",
     });
+    const progressTimers = [
+      setTimeout(() => {
+        showProcessing({
+          message: "线上视觉模型还在分析，稍等一下；超过上限会自动进入手动确认。",
+          title: "还在识别照片...",
+        });
+      }, 12_000),
+      setTimeout(() => {
+        showProcessing({
+          message: "如果模型继续超时，会先给你打开确认页，不会一直卡在这里。",
+          title: "准备兜底处理...",
+        });
+      }, 34_000),
+    ];
     setScannerVisible(true);
     setDepth(true);
     await waitForProcessingOverlay();
@@ -231,6 +245,8 @@ export default function HomeScreen() {
       setTimerDuration(null);
       setRecordSheetVisible(true);
       setPhotoError("");
+    } finally {
+      progressTimers.forEach((timer) => clearTimeout(timer));
     }
   };
 

@@ -6,6 +6,8 @@ type HealthResponse = {
   service: "lalema-api";
 };
 
+const visionRequestTimeoutMs = 50_000;
+
 export const analyzePhoto = async (
   request: VisionAnalyzeRequest,
   apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL,
@@ -14,7 +16,7 @@ export const analyzePhoto = async (
     throw new Error("EXPO_PUBLIC_API_BASE_URL is not configured");
   }
 
-  const response = await fetch(`${apiBaseUrl}/vision/analyze`, {
+  const response = await fetchWithTimeout(`${apiBaseUrl}/vision/analyze`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -61,7 +63,7 @@ export const analyzeUploadedPhoto = async (
     }
   });
 
-  const response = await fetch(`${apiBaseUrl}/vision/analyze-upload`, {
+  const response = await fetchWithTimeout(`${apiBaseUrl}/vision/analyze-upload`, {
     method: "POST",
     body: formData,
   });
@@ -71,6 +73,33 @@ export const analyzeUploadedPhoto = async (
   }
 
   return (await response.json()) as VisionAnalyzeResult;
+};
+
+const fetchWithTimeout = async (url: string, init: RequestInit, timeoutMs = visionRequestTimeoutMs) => {
+  const controller = typeof AbortController === "undefined" ? null : new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | null = null;
+
+  const timeoutPromise = new Promise<Response>((_, reject) => {
+    timeout = setTimeout(() => {
+      controller?.abort();
+      reject(new Error(`Vision request timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+
+  try {
+    const response = await Promise.race([
+      fetch(url, {
+        ...init,
+        signal: controller?.signal,
+      }),
+      timeoutPromise,
+    ]);
+    return response;
+  } finally {
+    if (timeout) {
+      clearTimeout(timeout);
+    }
+  }
 };
 
 const preparePhotoForUpload = async (uri: string) => {
