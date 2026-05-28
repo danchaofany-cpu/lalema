@@ -39,12 +39,38 @@ const needsManualReview = (result: VisionAnalyzeResult | null) => {
   }
 
   const explanation = result.explanation.toLowerCase();
-  return result.confidence < 0.35
+  return result.failureReason !== "none"
+    || !result.targetMatched
+    || result.confidence < 0.35
     || result.color.includes("待确认")
     || result.warnings.length > 0
     || explanation.includes("无法识别")
     || explanation.includes("不可用")
     || explanation.includes("手动确认");
+};
+
+const qualityIssueLabels: Record<string, string> = {
+  blur: "画面模糊",
+  too_dark: "光线太暗",
+  too_far: "距离太远",
+  blocked: "主体被遮挡",
+  overexposed: "画面过曝",
+  low_resolution: "清晰度不足",
+  unknown: "画面质量不足",
+};
+
+const describePhotoAnalysis = (result: VisionAnalyzeResult) => {
+  if (result.failureReason === "service_unavailable") {
+    return "AI 识别服务暂不可用。你仍然可以手动选择信息并保存。";
+  }
+  if (result.failureReason === "wrong_subject" || !result.targetMatched) {
+    return `AI 已识别图片主体：${result.detectedSubject || "非目标内容"}。这不是排便记录目标，请重新拍摄或手动确认。`;
+  }
+  if (result.failureReason === "low_quality") {
+    const issues = (result.qualityIssues ?? []).map((issue) => qualityIssueLabels[issue] ?? issue).join("、") || "画面质量不足";
+    return `AI 识别到：${result.detectedSubject || "疑似目标内容"}，但${issues}，无法可靠判断类型。`;
+  }
+  return result.explanation;
 };
 
 export default function RecordScreen() {
@@ -158,7 +184,7 @@ export default function RecordScreen() {
       setAnalysisResult(result);
       setPhotoRemoteKey(result.photoRemoteKey);
       if (needsManualReview(result)) {
-        setPhotoNotice("未能可靠识别，请按实际情况手动确认下方信息。");
+        setPhotoNotice(describePhotoAnalysis(result));
         return;
       }
       setBristolType(result.bristolType);

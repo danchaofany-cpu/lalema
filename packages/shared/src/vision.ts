@@ -2,6 +2,8 @@ import type { BristolType, StoolTendency } from "./records";
 import { getBristolLabel, summarizeTendency } from "./records";
 
 export type VisionProviderId = "mock-vision" | "doubao-vision" | "qwen-vl" | "openai-compatible";
+export type VisionFailureReason = "none" | "wrong_subject" | "low_quality" | "service_unavailable" | "unknown";
+export type VisionQualityIssue = "blur" | "too_dark" | "too_far" | "blocked" | "overexposed" | "low_resolution" | "unknown";
 
 export type VisionAnalyzeRequest = {
   recordId?: string;
@@ -20,6 +22,11 @@ export type VisionAnalyzeResult = {
   shape: string;
   tendency: StoolTendency;
   confidence: number;
+  imageUnderstood: boolean;
+  detectedSubject: string;
+  targetMatched: boolean;
+  failureReason: VisionFailureReason;
+  qualityIssues: VisionQualityIssue[];
   explanation: string;
   warnings: string[];
 };
@@ -40,6 +47,11 @@ export const createMockVisionAnalysis = (request: VisionAnalyzeRequest): VisionA
     shape,
     tendency,
     confidence: 0.72,
+    imageUnderstood: true,
+    detectedSubject: "演示用排便记录目标",
+    targetMatched: true,
+    failureReason: "none",
+    qualityIssues: [],
     explanation: `AI 初步判断：这次更接近 Bristol ${MOCK_BRISTOL_TYPE} 型，形态为${shape}，整体倾向为${tendency}。请在保存前按实际情况确认或修改。`,
     warnings: [],
   };

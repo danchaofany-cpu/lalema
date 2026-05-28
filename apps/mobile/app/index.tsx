@@ -160,6 +160,11 @@ export default function HomeScreen() {
       setVisionResult({
         ...fallback,
         confidence: 0,
+        imageUnderstood: false,
+        detectedSubject: "服务未返回识别结果",
+        targetMatched: false,
+        failureReason: "service_unavailable",
+        qualityIssues: [],
         explanation: "AI 识别服务暂不可用。已先进入确认页，请手动选择类型、颜色和状态后保存。",
       });
       setAiPrefill(true);

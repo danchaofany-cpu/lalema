@@ -58,12 +58,41 @@ const needsManualReview = (result: VisionAnalyzeResult | null) => {
   }
 
   const explanation = result.explanation.toLowerCase();
-  return result.confidence < 0.35
+  return result.failureReason !== "none"
+    || !result.targetMatched
+    || result.confidence < 0.35
     || result.color.includes("待确认")
     || result.warnings.length > 0
     || explanation.includes("无法识别")
     || explanation.includes("不可用")
     || explanation.includes("手动确认");
+};
+
+const qualityIssueLabels: Record<string, string> = {
+  blur: "画面模糊",
+  too_dark: "光线太暗",
+  too_far: "距离太远",
+  blocked: "主体被遮挡",
+  overexposed: "画面过曝",
+  low_resolution: "清晰度不足",
+  unknown: "画面质量不足",
+};
+
+const describeAiReview = (result: VisionAnalyzeResult | null) => {
+  if (!result) {
+    return "图片没有达到可靠识别条件，请手动确认。";
+  }
+  if (result.failureReason === "service_unavailable") {
+    return "AI 识别服务暂不可用。已进入确认页，请手动选择后保存。";
+  }
+  if (result.failureReason === "wrong_subject" || !result.targetMatched) {
+    return `AI 已识别图片主体：${result.detectedSubject || "非目标内容"}。这不是排便记录目标，请重新拍摄或手动确认。`;
+  }
+  if (result.failureReason === "low_quality") {
+    const issues = (result.qualityIssues ?? []).map((issue) => qualityIssueLabels[issue] ?? issue).join("、") || "画面质量不足";
+    return `AI 识别到：${result.detectedSubject || "疑似目标内容"}，但${issues}，无法可靠判断类型。`;
+  }
+  return result.warnings[0] ?? result.explanation;
 };
 
 export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose, photoLocalUri = null, visionResult = null, visible }: RecordSheetProps) {
@@ -74,7 +103,7 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
   const [habits, setHabits] = useState<HabitTag[]>([]);
   const [notes, setNotes] = useState("");
   const aiNeedsManualReview = aiPrefill && needsManualReview(visionResult);
-  const aiReviewReason = visionResult?.warnings[0] ?? visionResult?.explanation ?? "图片没有达到可靠识别条件，请手动确认。";
+  const aiReviewReason = describeAiReview(visionResult);
   const aiReviewMeta = visionResult ? `置信度 ${Math.round(visionResult.confidence * 100)}% · ${visionResult.provider}` : "";
 
   useEffect(() => {
