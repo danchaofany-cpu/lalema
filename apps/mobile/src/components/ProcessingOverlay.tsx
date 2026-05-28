@@ -10,49 +10,25 @@ export function ProcessingOverlay() {
   const message = useProcessingOverlayStore((state) => state.message);
   const title = useProcessingOverlayStore((state) => state.title);
   const visible = useProcessingOverlayStore((state) => state.visible);
-  const pulse = useRef(new Animated.Value(0)).current;
   const [lottieFailed, setLottieFailed] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
-      pulse.stopAnimation();
-      pulse.setValue(0);
+    if (visible) {
       setLottieFailed(false);
-      return;
     }
-
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          duration: 760,
-          toValue: 1,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          duration: 760,
-          toValue: 0,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [pulse, visible]);
+  }, [visible]);
 
   if (!visible) {
     return null;
   }
 
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] });
-  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.42, 0.9] });
-
   return (
     <View onStartShouldSetResponder={() => true} pointerEvents="auto" style={styles.overlay}>
       <View style={styles.card}>
         <View style={styles.iconWrap}>
-          <Animated.View style={[styles.pulse, { opacity, transform: [{ scale }] }]} />
-          <PacmanFallback active={visible} />
-          {!lottieFailed ? (
+          {lottieFailed ? (
+            <PacmanFallback active={visible} />
+          ) : (
             <LottieView
               autoPlay
               loop
@@ -60,7 +36,7 @@ export function ProcessingOverlay() {
               source={loadingAnimation}
               style={styles.lottie}
             />
-          ) : null}
+          )}
         </View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.message}>{message}</Text>
@@ -124,10 +100,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.surfacePure,
     borderRadius: 24,
-    gap: spacing.sm,
-    maxWidth: 320,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
+    maxWidth: 330,
+    paddingBottom: 30,
+    paddingHorizontal: 28,
+    paddingTop: 34,
     shadowColor: colors.shadow,
     shadowOffset: { height: 10, width: 0 },
     shadowOpacity: 0.22,
@@ -136,79 +112,76 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     alignItems: "center",
-    height: 96,
+    height: 118,
     justifyContent: "center",
-    marginBottom: spacing.xs,
+    marginBottom: spacing.md,
     position: "relative",
-    width: 96,
-  },
-  pulse: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.primaryMuted,
-    borderRadius: 48,
+    width: 150,
   },
   lottie: {
-    height: 88,
+    height: 150,
     position: "absolute",
-    width: 88,
+    width: 150,
   },
   fallbackPacman: {
-    height: 88,
+    height: 112,
     position: "relative",
-    width: 88,
+    width: 132,
   },
   fallbackBody: {
     backgroundColor: colors.primary,
-    borderRadius: 25,
-    height: 50,
+    borderRadius: 31,
+    height: 62,
     left: 8,
     overflow: "hidden",
     position: "absolute",
-    top: 19,
-    width: 50,
+    top: 25,
+    width: 62,
   },
   fallbackMouth: {
     borderBottomColor: "transparent",
-    borderBottomWidth: 14,
+    borderBottomWidth: 17,
     borderLeftColor: colors.primaryMuted,
-    borderLeftWidth: 24,
+    borderLeftWidth: 30,
     borderTopColor: "transparent",
-    borderTopWidth: 14,
+    borderTopWidth: 17,
     height: 0,
     position: "absolute",
     right: -2,
-    top: 11,
+    top: 14,
     width: 0,
   },
   fallbackDot: {
     backgroundColor: colors.primaryDark,
-    borderRadius: 4,
-    height: 8,
+    borderRadius: 5,
+    height: 10,
     position: "absolute",
-    width: 8,
+    width: 10,
   },
   fallbackDotOne: {
-    right: 18,
-    top: 40,
+    right: 36,
+    top: 51,
   },
   fallbackDotTwo: {
-    right: 2,
-    top: 40,
+    right: 16,
+    top: 51,
   },
   fallbackDotThree: {
-    right: -14,
-    top: 40,
+    right: -4,
+    top: 51,
   },
   title: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: "900",
+    marginTop: 2,
     textAlign: "center",
   },
   message: {
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: spacing.sm,
     textAlign: "center",
   },
 });
