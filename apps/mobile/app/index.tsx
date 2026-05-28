@@ -17,7 +17,8 @@ import { colors, spacing } from "../src/theme";
 
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const deleteActionWidth = 112;
-const swipeOpenThreshold = 48;
+const contentRevealOffset = 0;
+const swipeOpenThreshold = 28;
 
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
@@ -385,6 +386,23 @@ function TodayHistoryItem({ isLast, onDelete, onPress, record }: { isLast: boole
   const closeActions = () => animateTo(0);
   const revealActions = () => animateTo(-deleteActionWidth);
 
+  const finishSwipe = (dx: number, vx: number) => {
+    const nextX = Math.min(0, Math.max(-deleteActionWidth, startX.current + dx));
+    if (vx < -0.3 || nextX < -swipeOpenThreshold || dx < -swipeOpenThreshold) {
+      revealActions();
+      return;
+    }
+    if (vx > 0.3 || dx > swipeOpenThreshold) {
+      closeActions();
+      return;
+    }
+    if (startX.current < -swipeOpenThreshold) {
+      revealActions();
+      return;
+    }
+    closeActions();
+  };
+
   const panResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_event, gesture) => {
@@ -401,14 +419,12 @@ function TodayHistoryItem({ isLast, onDelete, onPress, record }: { isLast: boole
         translateX.setValue(nextX);
       },
       onPanResponderRelease: (_event, gesture) => {
-        const nextX = Math.min(0, Math.max(-deleteActionWidth, startX.current + gesture.dx));
-        if (gesture.vx < -0.45 || nextX < -swipeOpenThreshold) {
-          revealActions();
-          return;
-        }
-        closeActions();
+        finishSwipe(gesture.dx, gesture.vx);
       },
-      onPanResponderTerminate: closeActions,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderTerminate: (_event, gesture) => {
+        finishSwipe(gesture.dx, gesture.vx);
+      },
     }),
   ).current;
 
@@ -425,15 +441,26 @@ function TodayHistoryItem({ isLast, onDelete, onPress, record }: { isLast: boole
     onDelete();
   };
 
+  const contentTranslateX = translateX.interpolate({
+    inputRange: [-deleteActionWidth, 0],
+    outputRange: [-contentRevealOffset, 0],
+    extrapolate: "clamp",
+  });
+  const actionTranslateX = translateX.interpolate({
+    inputRange: [-deleteActionWidth, 0],
+    outputRange: [0, deleteActionWidth],
+    extrapolate: "clamp",
+  });
+
   return (
-    <View style={[styles.historySwipeRow, !isLast && styles.historyItemBorder]}>
-      <View style={styles.deleteActionLayer}>
+    <View style={styles.historySwipeRow}>
+      <Animated.View style={[styles.deleteActionLayer, { transform: [{ translateX: actionTranslateX }] }]}>
         <Pressable accessibilityRole="button" onPress={handleDelete} style={styles.deleteAction}>
           <Trash2 color={colors.surfacePure} size={16} strokeWidth={2.5} />
           <Text style={styles.deleteActionText}>删除记录</Text>
         </Pressable>
-      </View>
-      <Animated.View {...panResponder.panHandlers} style={[styles.historyForeground, { transform: [{ translateX }] }]}>
+      </Animated.View>
+      <Animated.View {...panResponder.panHandlers} style={[styles.historyForeground, !isLast && styles.historyItemBorder, { transform: [{ translateX: contentTranslateX }] }]}>
         <Pressable onPress={handlePress} style={styles.historyItem}>
           <View style={styles.historyInfo}>
             <View style={styles.historyMainRow}>
@@ -637,17 +664,24 @@ const styles = StyleSheet.create({
   },
   historyCard: {
     marginBottom: spacing.xl,
+    overflow: "hidden",
+    padding: 0,
     paddingVertical: 0,
   },
   historySwipeRow: {
     backgroundColor: colors.surface,
+    minHeight: 72,
     overflow: "hidden",
     position: "relative",
   },
   deleteActionLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "flex-end",
-    justifyContent: "center",
+    bottom: 0,
+    elevation: 2,
+    position: "absolute",
+    right: 0,
+    top: 0,
+    width: deleteActionWidth,
+    zIndex: 2,
   },
   deleteAction: {
     alignItems: "center",
@@ -657,7 +691,7 @@ const styles = StyleSheet.create({
     height: "100%",
     justifyContent: "center",
     paddingHorizontal: 12,
-    width: deleteActionWidth,
+    width: "100%",
   },
   deleteActionText: {
     color: colors.surfacePure,
@@ -666,11 +700,14 @@ const styles = StyleSheet.create({
   },
   historyForeground: {
     backgroundColor: colors.surface,
+    zIndex: 1,
   },
   historyItem: {
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between",
+    minHeight: 72,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.lg,
   },
   historyItemBorder: {
@@ -678,7 +715,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   historyInfo: {
+    flex: 1,
     gap: 6,
+    paddingRight: spacing.md,
   },
   historyMainRow: {
     alignItems: "center",
