@@ -1,9 +1,9 @@
 import { type Href, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { createMockVisionAnalysis, type DailyCopyResponse, type VisionAnalyzeResult } from "@lalema/shared";
-import { Camera, Edit3, ImagePlus, Smile, X } from "lucide-react-native";
+import { createMockVisionAnalysis, type BowelRecord, type DailyCopyResponse, type VisionAnalyzeResult } from "@lalema/shared";
+import { Camera, Edit3, ImagePlus, Smile, Trash2, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fetchDailyCopy } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
@@ -16,6 +16,8 @@ import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, spacing } from "../src/theme";
 
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const deleteActionWidth = 112;
+const swipeOpenThreshold = 48;
 
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
@@ -40,6 +42,7 @@ const waitForProcessingOverlay = () =>
 export default function HomeScreen() {
   const router = useRouter();
   const allRecords = useRecordsStore((state) => state.records);
+  const deleteRecord = useRecordsStore((state) => state.deleteRecord);
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
   const today = new Date();
   const todayRecords = useMemo(() => records.filter((record) => isSameDay(new Date(record.recordedAt), today)), [records, today]);
@@ -220,6 +223,13 @@ export default function HomeScreen() {
     setDepth(running || recordSheetVisible || scannerVisible);
   };
 
+  const deleteTodayRecord = (recordId: string) => {
+    deleteRecord(recordId);
+    if (selectedHistoryRecordId === recordId) {
+      setSelectedHistoryRecordId(null);
+    }
+  };
+
   const scale = depth.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] });
   const translateY = depth.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
 
@@ -272,20 +282,13 @@ export default function HomeScreen() {
           <Card style={styles.historyCard}>
             {todayRecords.length ? (
               todayRecords.map((record, index) => (
-                <Pressable
+                <TodayHistoryItem
                   key={record.id}
+                  isLast={index === todayRecords.length - 1}
+                  record={record}
+                  onDelete={() => deleteTodayRecord(record.id)}
                   onPress={() => openHistorySheet(record.id)}
-                  style={[styles.historyItem, index < todayRecords.length - 1 && styles.historyItemBorder]}
-                >
-                  <View style={styles.historyInfo}>
-                    <View style={styles.historyMainRow}>
-                      <View style={[styles.colorDot, { backgroundColor: record.color.includes("绿") ? "#879A6B" : "#A67C52" }]} />
-                      <Text style={styles.historyMainText}>Bristol {record.bristolType}型 · {record.tendency}</Text>
-                    </View>
-                    <Text style={styles.historyTags}>{record.habits.length ? record.habits.join(" · ") : record.color}</Text>
-                  </View>
-                  <Text style={styles.historyTime}>{formatTime(record.recordedAt)}</Text>
-                </Pressable>
+                />
               ))
             ) : (
               <View style={styles.emptyState}>
@@ -322,6 +325,90 @@ export default function HomeScreen() {
       />
       <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visionResult={visionResult} visible={recordSheetVisible} />
     </>
+  );
+}
+
+function TodayHistoryItem({ isLast, onDelete, onPress, record }: { isLast: boolean; onDelete: () => void; onPress: () => void; record: BowelRecord }) {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const startX = useRef(0);
+  const [revealed, setRevealed] = useState(false);
+
+  const animateTo = (toValue: number) => {
+    startX.current = toValue;
+    setRevealed(toValue < 0);
+    Animated.spring(translateX, {
+      damping: 18,
+      mass: 0.8,
+      stiffness: 230,
+      toValue,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeActions = () => animateTo(0);
+  const revealActions = () => animateTo(-deleteActionWidth);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, gesture) => {
+        const isHorizontalSwipe = Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2;
+        return isHorizontalSwipe;
+      },
+      onPanResponderGrant: () => {
+        translateX.stopAnimation((value) => {
+          startX.current = value;
+        });
+      },
+      onPanResponderMove: (_event, gesture) => {
+        const nextX = Math.min(0, Math.max(-deleteActionWidth, startX.current + gesture.dx));
+        translateX.setValue(nextX);
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        const nextX = Math.min(0, Math.max(-deleteActionWidth, startX.current + gesture.dx));
+        if (gesture.vx < -0.45 || nextX < -swipeOpenThreshold) {
+          revealActions();
+          return;
+        }
+        closeActions();
+      },
+      onPanResponderTerminate: closeActions,
+    }),
+  ).current;
+
+  const handlePress = () => {
+    if (revealed) {
+      closeActions();
+      return;
+    }
+    onPress();
+  };
+
+  const handleDelete = () => {
+    closeActions();
+    onDelete();
+  };
+
+  return (
+    <View style={[styles.historySwipeRow, !isLast && styles.historyItemBorder]}>
+      <View style={styles.deleteActionLayer}>
+        <Pressable accessibilityRole="button" onPress={handleDelete} style={styles.deleteAction}>
+          <Trash2 color={colors.surfacePure} size={16} strokeWidth={2.5} />
+          <Text style={styles.deleteActionText}>删除记录</Text>
+        </Pressable>
+      </View>
+      <Animated.View {...panResponder.panHandlers} style={[styles.historyForeground, { transform: [{ translateX }] }]}>
+        <Pressable onPress={handlePress} style={styles.historyItem}>
+          <View style={styles.historyInfo}>
+            <View style={styles.historyMainRow}>
+              <View style={[styles.colorDot, { backgroundColor: record.color.includes("绿") ? "#879A6B" : "#A67C52" }]} />
+              <Text style={styles.historyMainText}>Bristol {record.bristolType}型 · {record.tendency}</Text>
+            </View>
+            <Text style={styles.historyTags}>{record.habits.length ? record.habits.join(" · ") : record.color}</Text>
+          </View>
+          <Text style={styles.historyTime}>{formatTime(record.recordedAt)}</Text>
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -514,6 +601,34 @@ const styles = StyleSheet.create({
   historyCard: {
     marginBottom: spacing.xl,
     paddingVertical: 0,
+  },
+  historySwipeRow: {
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+    position: "relative",
+  },
+  deleteActionLayer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  deleteAction: {
+    alignItems: "center",
+    backgroundColor: colors.danger,
+    flexDirection: "row",
+    gap: 6,
+    height: "100%",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    width: deleteActionWidth,
+  },
+  deleteActionText: {
+    color: colors.surfacePure,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  historyForeground: {
+    backgroundColor: colors.surface,
   },
   historyItem: {
     alignItems: "center",
