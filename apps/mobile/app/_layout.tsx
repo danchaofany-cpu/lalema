@@ -2,9 +2,9 @@ import { Tabs, usePathname } from "expo-router";
 import { ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
+import { sheetDepth } from "../src/animation/sheetDepth";
 import { ProcessingOverlay } from "../src/components/ProcessingOverlay";
 import { useRecordsStore } from "../src/store/recordsStore";
-import { useSheetDepthStore } from "../src/store/sheetDepthStore";
 import { colors } from "../src/theme";
 
 const tabs = [
@@ -67,7 +67,6 @@ function PrototypeTabBar({ descriptors, navigation, state }: any) {
 export default function Layout() {
   const hydrate = useRecordsStore((state) => state.hydrate);
   const isHydrated = useRecordsStore((state) => state.isHydrated);
-  const sheetDepth = useSheetDepthStore((state) => state.depth);
 
   useEffect(() => {
     void hydrate();
@@ -83,12 +82,15 @@ export default function Layout() {
 
   return (
     <View style={styles.root}>
-      <View
+      <Animated.View
         style={[
           styles.mainContent,
           {
-            borderRadius: 28 * sheetDepth,
-            transform: [{ scale: 1 - sheetDepth * 0.08 }, { translateY: -8 * sheetDepth }],
+            borderRadius: sheetDepth.interpolate({ inputRange: [0, 1], outputRange: [0, 28] }),
+            transform: [
+              { scale: sheetDepth.interpolate({ inputRange: [0, 1], outputRange: [1, 0.92] }) },
+              { translateY: sheetDepth.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) },
+            ],
           },
         ]}
       >
@@ -111,8 +113,8 @@ export default function Layout() {
           <Tabs.Screen name="reminder-info" options={{ href: null }} />
           <Tabs.Screen name="support" options={{ href: null }} />
         </Tabs>
-        <View pointerEvents="none" style={[styles.depthDimmer, { opacity: sheetDepth * 0.1 }]} />
-      </View>
+        <Animated.View pointerEvents="none" style={[styles.depthDimmer, { opacity: sheetDepth.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }) }]} />
+      </Animated.View>
       <ProcessingOverlay />
     </View>
   );
@@ -120,7 +122,7 @@ export default function Layout() {
 
 const styles = StyleSheet.create({
   root: {
-    backgroundColor: "#111111",
+    backgroundColor: colors.background,
     flex: 1,
   },
   mainContent: {

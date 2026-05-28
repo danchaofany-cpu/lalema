@@ -1,8 +1,8 @@
 import type { PropsWithChildren } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Dimensions, Easing, Modal, PanResponder, StyleSheet, View, type GestureResponderEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native";
+import { setSheetDepth } from "../animation/sheetDepth";
 import { ModalBackdrop } from "./ModalBackdrop";
-import { useSheetDepthStore } from "../store/sheetDepthStore";
 
 type BottomSheetModalProps = PropsWithChildren<{
   dimOpacity?: number;
@@ -14,13 +14,11 @@ type BottomSheetModalProps = PropsWithChildren<{
 }>;
 
 const noop = () => {};
-const closeTransition = { duration: 260, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true };
-const openTransition = { damping: 18, mass: 0.9, stiffness: 210, useNativeDriver: true };
+const sheetTransition = { duration: 300, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true };
 
 export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold = 150, intensity = 18, onClose, sheetStyle, visible }: BottomSheetModalProps) {
   const [mounted, setMounted] = useState(visible);
   const [dragging, setDragging] = useState(false);
-  const setSheetDepth = useSheetDepthStore((state) => state.setDepth);
   const canDismiss = Boolean(onClose);
   const screenHeight = Dimensions.get("window").height;
   const dismissDistance = Math.max(dismissThreshold, 220);
@@ -66,11 +64,11 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
     setDragging(false);
     Animated.parallel([
       Animated.timing(progress, {
-        ...closeTransition,
+        ...sheetTransition,
         toValue: 0,
       }),
       Animated.timing(dragY, {
-        ...closeTransition,
+        ...sheetTransition,
         toValue: screenHeight,
       }),
     ]).start(({ finished }) => {
@@ -88,12 +86,9 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
 
   const snapBack = () => {
     setDragging(false);
-    Animated.spring(dragY, {
-      damping: 18,
-      mass: 0.85,
-      stiffness: 220,
+    Animated.timing(dragY, {
+      ...sheetTransition,
       toValue: 0,
-      useNativeDriver: true,
     }).start(() => {
       dragYValue.current = 0;
       syncDepth(1, 0);
@@ -142,8 +137,8 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
       progress.setValue(0);
       dragYValue.current = 0;
       dragY.setValue(0);
-      Animated.spring(progress, {
-        ...openTransition,
+      Animated.timing(progress, {
+        ...sheetTransition,
         toValue: 1,
       }).start(() => syncDepth(1, 0));
       return;
@@ -154,7 +149,7 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
     }
 
     Animated.timing(progress, {
-      ...closeTransition,
+      ...sheetTransition,
       toValue: 0,
     }).start(({ finished }) => {
       if (finished) {
