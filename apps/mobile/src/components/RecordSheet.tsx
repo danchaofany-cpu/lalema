@@ -74,6 +74,8 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
   const [habits, setHabits] = useState<HabitTag[]>([]);
   const [notes, setNotes] = useState("");
   const aiNeedsManualReview = aiPrefill && needsManualReview(visionResult);
+  const aiReviewReason = visionResult?.warnings[0] ?? visionResult?.explanation ?? "图片没有达到可靠识别条件，请手动确认。";
+  const aiReviewMeta = visionResult ? `置信度 ${Math.round(visionResult.confidence * 100)}% · ${visionResult.provider}` : "";
 
   useEffect(() => {
     if (!visible) {
@@ -125,14 +127,21 @@ export function RecordSheet({ aiPrefill = false, durationSeconds = null, onClose
         <View style={styles.handle} />
         {aiPrefill ? (
           <View style={[styles.aiBanner, aiNeedsManualReview && styles.aiBannerWarning]}>
+            <View style={styles.aiBannerRow}>
+              {aiNeedsManualReview ? (
+                <AlertTriangle color={colors.danger} size={16} strokeWidth={2.6} />
+              ) : (
+                <Check color={colors.primary} size={16} strokeWidth={2.6} />
+              )}
+              <Text style={[styles.aiBannerText, aiNeedsManualReview && styles.aiBannerTextWarning]}>
+                {aiNeedsManualReview ? "未能可靠识别，请手动确认" : "识别完成，保存前请核对"}
+              </Text>
+            </View>
             {aiNeedsManualReview ? (
-              <AlertTriangle color={colors.danger} size={16} strokeWidth={2.6} />
-            ) : (
-              <Check color={colors.primary} size={16} strokeWidth={2.6} />
-            )}
-            <Text style={[styles.aiBannerText, aiNeedsManualReview && styles.aiBannerTextWarning]}>
-              {aiNeedsManualReview ? "未能可靠识别，请手动确认" : "识别完成，保存前请核对"}
-            </Text>
+              <Text style={styles.aiBannerReason}>
+                {aiReviewReason}{aiReviewMeta ? `\n${aiReviewMeta}` : ""}
+              </Text>
+            ) : null}
           </View>
         ) : (
           <Text style={styles.title}>记录信号</Text>
@@ -317,11 +326,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
     borderRadius: 16,
-    flexDirection: "row",
     gap: spacing.xs,
     justifyContent: "center",
     marginBottom: spacing.xl,
     padding: spacing.md,
+  },
+  aiBannerRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.xs,
+    justifyContent: "center",
   },
   aiBannerWarning: {
     backgroundColor: "#FFF4EA",
@@ -333,6 +347,12 @@ const styles = StyleSheet.create({
   },
   aiBannerTextWarning: {
     color: colors.danger,
+  },
+  aiBannerReason: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: "center",
   },
   formGroup: {
     marginBottom: spacing.lg,

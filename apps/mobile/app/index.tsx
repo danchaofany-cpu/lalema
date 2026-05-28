@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fetchDailyCopy } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
-import { AiScanningSheet } from "../src/components/AiScanningSheet";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
 import { RecordSheet } from "../src/components/RecordSheet";
@@ -20,7 +19,22 @@ const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "�
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-const waitForLoadingPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 90));
+const waitForStatusPaint = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 120);
+      });
+    });
+  });
+const waitForProcessingOverlay = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 260);
+      });
+    });
+  });
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -128,6 +142,7 @@ export default function HomeScreen() {
     });
     setScannerVisible(true);
     setDepth(true);
+    await waitForProcessingOverlay();
 
     try {
       const result = await analyzeUploadedPhoto(photoUri, {
@@ -161,6 +176,7 @@ export default function HomeScreen() {
     setPhotoError("");
     setIsPickingPhoto(true);
     setPhotoPickStatus(source === "camera" ? "正在打开系统相机..." : "正在打开相册...");
+    await waitForStatusPaint();
     try {
       const permission = source === "camera" && Platform.OS !== "web"
         ? await ImagePicker.requestCameraPermissionsAsync()
@@ -179,7 +195,7 @@ export default function HomeScreen() {
         const uri = result.assets[0]?.uri;
         if (uri) {
           setPhotoPickStatus("正在读取照片，马上进入识别...");
-          await waitForLoadingPaint();
+          await waitForStatusPaint();
           await startAiFlow(uri);
         } else {
           setPhotoError("没有读取到照片，请重新选择，或先手动记录。");
@@ -298,7 +314,7 @@ export default function HomeScreen() {
         }}
         onSelectRecord={setSelectedHistoryRecordId}
       />
-      <AiScanningSheet message={scannerCopy.message} title={scannerCopy.title} visible={scannerVisible} />
+      <PhotoProcessingOverlay message={scannerCopy.message} title={scannerCopy.title} visible={scannerVisible} />
       <RecordSheet aiPrefill={aiPrefill} durationSeconds={timerDuration} onClose={closeRecordSheet} photoLocalUri={selectedPhotoUri} visionResult={visionResult} visible={recordSheetVisible} />
     </>
   );
@@ -325,6 +341,55 @@ function ActionCard({ Icon, description, onPress, title, tone }: { Icon: typeof 
         <Text style={styles.actionDesc}>{description}</Text>
       </Pressable>
     </Animated.View>
+  );
+}
+
+function PhotoProcessingOverlay({ message, title, visible }: { message: string; title: string; visible: boolean }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!visible) {
+      pulse.stopAnimation();
+      pulse.setValue(0);
+      return;
+    }
+
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          duration: 760,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          duration: 760,
+          toValue: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulse, visible]);
+
+  if (!visible) {
+    return null;
+  }
+
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.42, 0.9] });
+
+  return (
+    <View style={styles.processingOverlay}>
+      <View style={styles.processingCard}>
+        <View style={styles.processingIconWrap}>
+          <Animated.View style={[styles.processingPulse, { opacity, transform: [{ scale }] }]} />
+          <ActivityIndicator color={colors.surfacePure} size="large" />
+        </View>
+        <Text style={styles.processingTitle}>{title}</Text>
+        <Text style={styles.processingMessage}>{message}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -541,6 +606,56 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     lineHeight: 20,
+    textAlign: "center",
+  },
+  processingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    backgroundColor: "rgba(31,31,31,0.5)",
+    justifyContent: "center",
+    paddingHorizontal: spacing.xl,
+    zIndex: 30,
+  },
+  processingCard: {
+    alignItems: "center",
+    backgroundColor: colors.surfacePure,
+    borderRadius: 24,
+    gap: spacing.sm,
+    maxWidth: 320,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xl,
+    shadowColor: colors.shadow,
+    shadowOffset: { height: 10, width: 0 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    width: "100%",
+  },
+  processingIconWrap: {
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 34,
+    height: 68,
+    justifyContent: "center",
+    marginBottom: spacing.xs,
+    overflow: "hidden",
+    position: "relative",
+    width: 68,
+  },
+  processingPulse: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.primaryDark,
+    borderRadius: 34,
+  },
+  processingTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  processingMessage: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: "center",
   },
   photoSheet: {
