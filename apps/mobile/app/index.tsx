@@ -8,6 +8,7 @@ import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
+import { MagicCameraOverlay, type MagicCameraOutcome } from "../src/components/MagicCameraOverlay";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
 import { Card } from "../src/components/ui";
@@ -72,6 +73,7 @@ export default function HomeScreen() {
   const [historyVisible, setHistoryVisible] = useState(false);
   const [selectedHistoryRecordId, setSelectedHistoryRecordId] = useState<string | null>(null);
   const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
+  const [magicCameraVisible, setMagicCameraVisible] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [photoPickStatus, setPhotoPickStatus] = useState("正在打开...");
@@ -162,7 +164,7 @@ export default function HomeScreen() {
     setPhotoChoiceVisible(false);
     setPhotoError("");
     setIsPickingPhoto(false);
-    setDepth(timerRunning || recordSheetVisible || scannerVisible);
+    setDepth(timerRunning || recordSheetVisible || scannerVisible || magicCameraVisible);
   };
 
   const openPhotoChoice = () => {
@@ -170,6 +172,23 @@ export default function HomeScreen() {
     setIsPickingPhoto(false);
     setPhotoChoiceVisible(true);
     setDepth(true);
+  };
+
+  const openMagicCamera = () => {
+    if (isPickingPhoto) {
+      return;
+    }
+
+    setPhotoChoiceVisible(false);
+    setPhotoError("");
+    setIsPickingPhoto(false);
+    setMagicCameraVisible(true);
+    setDepth(true);
+  };
+
+  const closeMagicCamera = () => {
+    setMagicCameraVisible(false);
+    setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible);
   };
 
   const startAiFlow = async (photoUri: string) => {
@@ -215,6 +234,41 @@ export default function HomeScreen() {
     }
   };
 
+  const pickPhotoWithImagePicker = async (source: "camera" | "library"): Promise<MagicCameraOutcome> => {
+    try {
+      const permission = source === "camera" && Platform.OS !== "web"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        return {
+          message: source === "camera" ? "需要相机权限才能拍照辅助。也可以从相册选择。" : "需要相册权限才能上传照片。也可以直接手动记录。",
+          status: "error",
+        };
+      }
+
+      const result = source === "camera" && Platform.OS !== "web"
+        ? await ImagePicker.launchCameraAsync({ allowsEditing: false, mediaTypes: "images", quality: 0.82 })
+        : await ImagePicker.launchImageLibraryAsync({ allowsEditing: false, mediaTypes: "images", quality: 0.82 });
+
+      if (result.canceled) {
+        return { status: "cancelled" };
+      }
+
+      const uri = result.assets[0]?.uri;
+      if (!uri) {
+        return { message: "没有读取到照片，请重新选择，或先手动记录。", status: "error" };
+      }
+
+      return { status: "captured", uri };
+    } catch {
+      return {
+        message: source === "camera" ? "无法打开相机，请试试从相册选择。" : "无法打开相册，请稍后再试。",
+        status: "error",
+      };
+    }
+  };
+
   const choosePhoto = async (source: "camera" | "library") => {
     if (isPickingPhoto) {
       return;
@@ -224,41 +278,55 @@ export default function HomeScreen() {
     setIsPickingPhoto(true);
     setPhotoPickStatus(source === "camera" ? "正在打开系统相机..." : "正在打开相册...");
     await waitForStatusPaint();
+    const outcome = await pickPhotoWithImagePicker(source);
+
+    if (outcome.status === "captured") {
+      setPhotoPickStatus("正在读取照片，马上进入识别...");
+      await waitForStatusPaint();
+      await startAiFlow(outcome.uri);
+    } else if (outcome.status === "error") {
+      setPhotoError(outcome.message);
+    }
+
+    if (outcome.status !== "captured") {
+      setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible || source === "library");
+    }
+
     try {
-      const permission = source === "camera" && Platform.OS !== "web"
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        setPhotoError(source === "camera" ? "需要相机权限才能拍照辅助。也可以从相册选择。" : "需要相册权限才能上传照片。也可以直接手动记录。");
-        return;
-      }
-
-      const result = source === "camera" && Platform.OS !== "web"
-        ? await ImagePicker.launchCameraAsync({ allowsEditing: false, mediaTypes: "images", quality: 0.82 })
-        : await ImagePicker.launchImageLibraryAsync({ allowsEditing: false, mediaTypes: "images", quality: 0.82 });
-
-      if (!result.canceled) {
-        const uri = result.assets[0]?.uri;
-        if (uri) {
-          setPhotoPickStatus("正在读取照片，马上进入识别...");
-          await waitForStatusPaint();
-          await startAiFlow(uri);
-        } else {
-          setPhotoError("没有读取到照片，请重新选择，或先手动记录。");
-        }
-      }
-    } catch {
-      setPhotoChoiceVisible(true);
-      setPhotoError(source === "camera" ? "无法打开相机，请试试从相册选择。" : "无法打开相册，请稍后再试。");
+      return outcome;
     } finally {
       setIsPickingPhoto(false);
     }
   };
 
+  const finishMagicCamera = (outcome: MagicCameraOutcome) => {
+    setMagicCameraVisible(false);
+
+    if (outcome.status === "captured") {
+      void startAiFlow(outcome.uri);
+      return;
+    }
+
+    if (outcome.status === "error") {
+      setPhotoError(outcome.message);
+      setPhotoChoiceVisible(true);
+      setDepth(true);
+      return;
+    }
+
+    setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible);
+  };
+
+  const openLibraryFromMagicCamera = () => {
+    setMagicCameraVisible(false);
+    setPhotoChoiceVisible(true);
+    setDepth(true);
+    void choosePhoto("library");
+  };
+
   const onTimerRunningChange = (running: boolean) => {
     setTimerRunning(running);
-    setDepth(running || recordSheetVisible || scannerVisible);
+    setDepth(running || recordSheetVisible || scannerVisible || photoChoiceVisible || magicCameraVisible);
   };
 
   const deleteTodayRecord = (recordId: string) => {
@@ -343,10 +411,17 @@ export default function HomeScreen() {
         hint={dailyCopy?.home.photoAssistHint}
         isPicking={isPickingPhoto}
         onClose={closePhotoChoice}
-        onPickCamera={() => void choosePhoto("camera")}
+        onPickCamera={openMagicCamera}
         onPickLibrary={() => void choosePhoto("library")}
         pickStatus={photoPickStatus}
         visible={photoChoiceVisible}
+      />
+      <MagicCameraOverlay
+        visible={magicCameraVisible}
+        onClose={closeMagicCamera}
+        onFallbackCamera={() => pickPhotoWithImagePicker("camera")}
+        onFinish={finishMagicCamera}
+        onOpenLibrary={openLibraryFromMagicCamera}
       />
       <HistorySheet
         records={records}
