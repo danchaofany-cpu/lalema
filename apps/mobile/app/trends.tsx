@@ -1,5 +1,5 @@
 import { buildTrendWindow, type BristolType, type DailyCopyResponse, type RecentAdviceResponse, type TrendWindowDays } from "@lalema/shared";
-import { CalendarDays, CheckSquare, Moon, NotebookPen, Sunrise, Sun, Sunset, TextSearch } from "lucide-react-native";
+import { CalendarDays, CheckSquare, Moon, NotebookPen, TextSearch } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
@@ -20,13 +20,6 @@ const timeLabel = {
   evening: "傍晚",
   night: "夜间",
 };
-
-const timeCards = [
-  { key: "afternoon", label: "白天", Icon: Sun },
-  { key: "evening", label: "傍晚", Icon: Sunset },
-  { key: "night", label: "夜间", Icon: Moon },
-  { key: "morning", label: "清晨", Icon: Sunrise },
-] as const;
 
 const recentDays = (days: TrendWindowDays) => {
   const today = new Date();
@@ -93,7 +86,6 @@ export default function TrendsScreen() {
         tendency: record.tendency,
       }));
   }, [windowRecords]);
-  const total = Math.max(trends.total, 1);
   const hasRecords = trends.total > 0;
   const hasEnoughData = trends.total >= 5;
   const topType = bristolTypes.reduce((best, type) => (trends.bristolDistribution[type] > trends.bristolDistribution[best] ? type : best), 4);
@@ -240,53 +232,6 @@ export default function TrendsScreen() {
           </View>
         </Card>
 
-        {hasRecords ? (
-          <>
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Bristol 类型分布</Text>
-              <View style={styles.bristolBlock}>
-                <View style={styles.donut}>
-                  <View style={styles.donutCenter}>
-                    <Text style={styles.donutType}>{topType}型</Text>
-                    <Text style={styles.donutPercent}>{Math.round((trends.bristolDistribution[topType] / total) * 100)}%</Text>
-                  </View>
-                </View>
-                <View style={styles.distList}>
-                  {bristolTypes.map((type) => {
-                    const percent = Math.round((trends.bristolDistribution[type] / total) * 100);
-                    return (
-                      <View key={type} style={styles.distRow}>
-                        <Text style={[styles.distLabel, type === topType && styles.activeText]}>{type}型</Text>
-                        <View style={styles.track}>
-                          <View style={[styles.fill, type === topType && styles.fillActive, { width: `${percent}%` }]} />
-                        </View>
-                        <Text style={[styles.percent, type === topType && styles.activeText]}>{percent}%</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            </Card>
-
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>时段分布</Text>
-              <View style={styles.timeGrid}>
-                {timeCards.map(({ key, label, Icon }) => {
-                  const value = trends.timeOfDayDistribution[key];
-                  const percent = Math.round((value / total) * 100);
-                  const active = key === topTimeKey;
-                  return (
-                    <View key={key} style={[styles.timeCard, active && styles.timeCardActive]}>
-                      <Icon color={active ? colors.primary : colors.warning} size={27} strokeWidth={2.5} />
-                      <Text style={[styles.timeLabel, active && styles.activeText]}>{label}</Text>
-                      <Text style={[styles.timeValue, active && styles.activeText]}>{percent}%</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </Card>
-          </>
-        ) : null}
       </ScrollView>
       <TrendRangeSheet
         onClose={() => setCalendarVisible(false)}
@@ -1043,100 +988,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 12,
     lineHeight: 18,
-  },
-  bristolBlock: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  donut: {
-    alignItems: "center",
-    borderColor: colors.primary,
-    borderRadius: 50,
-    borderWidth: 15,
-    height: 100,
-    justifyContent: "center",
-    width: 100,
-  },
-  donutCenter: {
-    alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderRadius: 40,
-    height: 68,
-    justifyContent: "center",
-    width: 68,
-  },
-  donutType: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  donutPercent: {
-    color: colors.muted,
-    fontSize: 17,
-    marginTop: 2,
-  },
-  distList: {
-    flex: 1,
-    gap: spacing.sm,
-  },
-  distRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  distLabel: {
-    color: colors.muted,
-    fontSize: 13,
-    width: 34,
-  },
-  track: {
-    backgroundColor: colors.border,
-    borderRadius: radii.pill,
-    flex: 1,
-    height: 8,
-  },
-  fill: {
-    backgroundColor: colors.border,
-    borderRadius: radii.pill,
-    height: 8,
-  },
-  fillActive: {
-    backgroundColor: colors.primary,
-  },
-  percent: {
-    color: colors.muted,
-    fontSize: 13,
-    textAlign: "right",
-    width: 34,
-  },
-  timeGrid: {
-    flexDirection: "row",
-    gap: 7,
-  },
-  timeCard: {
-    alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    flex: 1,
-    paddingVertical: spacing.md,
-  },
-  timeCardActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
-  },
-  timeLabel: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: "800",
-    marginTop: spacing.sm,
-  },
-  timeValue: {
-    color: colors.muted,
-    fontSize: 13,
-    marginTop: spacing.xs,
   },
   calendarSheet: {
     backgroundColor: colors.surfacePure,
