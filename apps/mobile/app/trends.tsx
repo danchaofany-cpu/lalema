@@ -155,6 +155,7 @@ export default function TrendsScreen() {
           ? "坚持记录后，节律带会逐渐显出规律，适合观察长期作息和饮食影响。"
           : "这周的数据还在积累中，先关注记录频次和常见类型变化。"
       : dailyCopy?.trends.lowDataHint ?? "记录一次后，这里会生成近期状态、频率图和温和建议。");
+  const headerSubtitle = dailyCopy?.trends.subtitle && dailyCopy.trends.subtitle !== "趋势" ? dailyCopy.trends.subtitle : "你的肠道趋势";
 
   const recordsForDay = (date: Date) => recordsByDay.get(dateKey(date)) ?? [];
   const segmentButtonWidth = segmentWidth > 0 ? (segmentWidth - 4) / rangeOptions.length : 0;
@@ -165,6 +166,22 @@ export default function TrendsScreen() {
   const contentTranslateY = contentProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [12, 0],
+  });
+  const chartOpacity = contentProgress.interpolate({
+    inputRange: [0, 0.25, 1],
+    outputRange: [0, 0, 1],
+  });
+  const chartTranslateY = contentProgress.interpolate({
+    inputRange: [0, 0.25, 1],
+    outputRange: [18, 18, 0],
+  });
+  const insightOpacity = contentProgress.interpolate({
+    inputRange: [0, 0.45, 1],
+    outputRange: [0, 0, 1],
+  });
+  const insightTranslateY = contentProgress.interpolate({
+    inputRange: [0, 0.45, 1],
+    outputRange: [20, 20, 0],
   });
 
   useEffect(() => {
@@ -222,88 +239,97 @@ export default function TrendsScreen() {
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>趋势</Text>
-            <Text style={styles.subtitle}>{dailyCopy?.trends.subtitle ?? "看看最近的记录规律"}</Text>
+      <View style={styles.root}>
+        <View style={styles.fixedHeader}>
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.title}>趋势</Text>
+              <Text style={styles.subtitle}>{headerSubtitle}</Text>
+            </View>
+            <Pressable accessibilityLabel="选择统计范围" hitSlop={8} onPress={() => setCalendarVisible(true)} style={styles.roundButton}>
+              <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
+            </Pressable>
           </View>
-          <Pressable accessibilityLabel="选择统计范围" hitSlop={8} onPress={() => setCalendarVisible(true)} style={styles.roundButton}>
-            <CalendarDays color={colors.primary} size={25} strokeWidth={2.6} />
-          </Pressable>
+
+          <View onLayout={(event) => setSegmentWidth(event.nativeEvent.layout.width)} style={styles.segment}>
+            {segmentButtonWidth > 0 ? <Animated.View pointerEvents="none" style={[styles.segmentIndicator, { transform: [{ translateX: segmentTranslateX }], width: segmentButtonWidth }]} /> : null}
+            {rangeOptions.map((range) => {
+              const active = range === selectedRange;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  key={range}
+                  onPress={() => setSelectedRange(range)}
+                  style={[styles.segmentButton, active && styles.segmentButtonActive]}
+                >
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>近{range}天</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
-        <View onLayout={(event) => setSegmentWidth(event.nativeEvent.layout.width)} style={styles.segment}>
-          {segmentButtonWidth > 0 ? <Animated.View pointerEvents="none" style={[styles.segmentIndicator, { transform: [{ translateX: segmentTranslateX }], width: segmentButtonWidth }]} /> : null}
-          {rangeOptions.map((range) => {
-            const active = range === selectedRange;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={range}
-                onPress={() => setSelectedRange(range)}
-                style={[styles.segmentButton, active && styles.segmentButtonActive]}
-              >
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>近{range}天</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
+          <Animated.View style={styles.rangeContent}>
+            <Animated.View style={{ opacity: contentProgress, transform: [{ translateY: contentTranslateY }] }}>
+              {selectedRange === 7 ? (
+                <WeeklyReportCard
+                  dryCount={dryCount}
+                  hasRecords={hasRecords}
+                  overviewText={overviewText}
+                  topHabit={topHabit}
+                  topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
+                  topType={topType}
+                  total={trends.total}
+                />
+              ) : selectedRange === 14 ? (
+                <FortnightReportCard comparison={fortnightComparison} hasRecords={hasRecords} overviewText={overviewText} />
+              ) : (
+                <MonthlyReportCard
+                  hasRecords={hasRecords}
+                  idealShare={windowIdealShare}
+                  overviewText={overviewText}
+                  score={wellnessScore}
+                  topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
+                  total={trends.total}
+                />
+              )}
+            </Animated.View>
 
-        <Animated.View style={[styles.rangeContent, { opacity: contentProgress, transform: [{ translateY: contentTranslateY }] }]}>
-          {selectedRange === 7 ? (
-            <WeeklyReportCard
-              dryCount={dryCount}
-              hasRecords={hasRecords}
-              overviewText={overviewText}
-              topHabit={topHabit}
-              topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
-              topType={topType}
-              total={trends.total}
-            />
-          ) : selectedRange === 14 ? (
-            <FortnightReportCard comparison={fortnightComparison} hasRecords={hasRecords} overviewText={overviewText} />
-          ) : (
-            <MonthlyReportCard
-              hasRecords={hasRecords}
-              idealShare={windowIdealShare}
-              overviewText={overviewText}
-              score={wellnessScore}
-              topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
-              total={trends.total}
-            />
-          )}
-
-          <Card style={styles.chartCard}>
-            <View style={styles.chartHeader}>
-              <View>
-                <Text style={styles.cardTitle}>{chartTitle}</Text>
-                <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
-              </View>
-            </View>
-            <FrequencyView days={trendDays} rangeRecords={windowRecords} recordsForDay={recordsForDay} selectedRange={selectedRange} />
-          </Card>
-
-          <Card style={styles.insightCard}>
-            <View style={styles.insightIcon}>
-              <NotebookPen color={colors.primaryDark} size={23} strokeWidth={2.5} />
-            </View>
-            <View style={styles.insightCopy}>
-              <Text style={styles.insightTitle}>{insightTitle}</Text>
-              <Text style={styles.insightText}>{insightBody}</Text>
-              <InsightObservations observations={recentAdvice?.observations} />
-              {hasRecords ? (
-                <View style={styles.adviceChips}>
-                  {(recentAdvice?.chips ?? (selectedRange === 14 ? ["饮食", "饮水", "作息"] : ["记录", "类型", "时段"])).map((chip) => (
-                    <Text key={chip} style={styles.adviceChip}>{chip}</Text>
-                  ))}
+            <Animated.View style={{ opacity: chartOpacity, transform: [{ translateY: chartTranslateY }] }}>
+              <Card style={styles.chartCard}>
+                <View style={styles.chartHeader}>
+                  <View>
+                    <Text style={styles.cardTitle}>{chartTitle}</Text>
+                    <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
+                  </View>
                 </View>
-              ) : null}
-            </View>
-          </Card>
-        </Animated.View>
+                <FrequencyView days={trendDays} rangeRecords={windowRecords} recordsForDay={recordsForDay} selectedRange={selectedRange} />
+              </Card>
+            </Animated.View>
 
-      </ScrollView>
+            <Animated.View style={{ opacity: insightOpacity, transform: [{ translateY: insightTranslateY }] }}>
+              <Card style={styles.insightCard}>
+                <View style={styles.insightIcon}>
+                  <NotebookPen color={colors.primaryDark} size={23} strokeWidth={2.5} />
+                </View>
+                <View style={styles.insightCopy}>
+                  <Text style={styles.insightTitle}>{insightTitle}</Text>
+                  <Text style={styles.insightText}>{insightBody}</Text>
+                  <InsightObservations observations={recentAdvice?.observations} />
+                  {hasRecords ? (
+                    <View style={styles.adviceChips}>
+                      {(recentAdvice?.chips ?? (selectedRange === 14 ? ["饮食", "饮水", "作息"] : ["记录", "类型", "时段"])).map((chip) => (
+                        <Text key={chip} style={styles.adviceChip}>{chip}</Text>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              </Card>
+            </Animated.View>
+          </Animated.View>
+        </ScrollView>
+      </View>
       <TrendRangeSheet
         onClose={() => setCalendarVisible(false)}
         onSelect={(range) => {
@@ -336,33 +362,18 @@ function WeeklyReportCard({
 }) {
   return (
     <Card style={styles.weekReportCard}>
-      <View style={styles.weekReportHeader}>
+      <View style={styles.overviewHeader}>
         <View style={styles.reportCopy}>
           <Text style={styles.cardTitle}>这周的状态</Text>
           <Text style={styles.overviewText}>{overviewText}</Text>
         </View>
-        <Image source={trendsMascot} style={styles.weekMascot} />
+        <Image source={trendsMascot} style={styles.overviewMascot} />
       </View>
       {hasRecords ? (
-        <View style={styles.weekStatusBody}>
-          <View style={styles.weekCountBadge}>
-            <Text style={styles.weekCountValue}>{total}</Text>
-            <Text style={styles.weekCountLabel}>次记录</Text>
-          </View>
-          <View style={styles.weekSignals}>
-            <View style={styles.weekSignalRow}>
-              <Text style={styles.weekSignalLabel}>常见形态</Text>
-              <Text style={styles.weekSignalValue}>{topType}型</Text>
-            </View>
-            <View style={styles.weekSignalRow}>
-              <Text style={styles.weekSignalLabel}>常见时段</Text>
-              <Text style={styles.weekSignalValue}>{topTime}</Text>
-            </View>
-            <View style={styles.weekSignalRow}>
-              <Text style={styles.weekSignalLabel}>本周留意</Text>
-              <Text style={styles.weekSignalValue}>{dryCount > 0 ? `${dryCount}次偏干` : topHabit ? shortHabitLabel(topHabit) : "状态平稳"}</Text>
-            </View>
-          </View>
+        <View style={styles.reportDataGrid}>
+          <ReportDataItem label="本周记录" tone="active" value={`${total}次`} />
+          <ReportDataItem label="常见形态" value={`${topType}型`} />
+          <ReportDataItem label="本周留意" tone={dryCount > 0 ? "warning" : "neutral"} value={dryCount > 0 ? `${dryCount}次偏干` : topHabit ? shortHabitLabel(topHabit) : topTime} />
         </View>
       ) : (
         <View style={styles.emptyReportStrip}>
@@ -395,7 +406,7 @@ function FortnightReportCard({
 
   return (
     <Card style={styles.fortnightReportCard}>
-      <View style={styles.fortnightHeader}>
+      <View style={styles.overviewHeader}>
         <View style={styles.reportCopy}>
           <Text style={styles.cardTitle}>双周对比</Text>
           <Text style={styles.overviewText}>{overviewText}</Text>
@@ -404,21 +415,10 @@ function FortnightReportCard({
           <TrendingUp color={colors.primaryDark} size={24} strokeWidth={2.5} />
         </View>
       </View>
-      <View style={styles.comparePanel}>
-        <View style={styles.compareColumn}>
-          <Text style={styles.compareLabel}>前7天</Text>
-          <Text style={styles.compareValue}>{comparison.previousCount}次</Text>
-          <Text style={styles.compareMeta}>正常 {comparison.previousIdealShare}%</Text>
-        </View>
-        <View style={styles.compareBridge}>
-          <Text style={[styles.compareDelta, comparison.countDelta >= 0 ? styles.compareDeltaPositive : styles.compareDeltaCalm]}>{hasRecords ? countDeltaText : "--"}</Text>
-          <Text style={styles.compareBridgeText}>记录变化</Text>
-        </View>
-        <View style={[styles.compareColumn, styles.compareColumnActive]}>
-          <Text style={styles.compareLabel}>后7天</Text>
-          <Text style={styles.compareValue}>{comparison.currentCount}次</Text>
-          <Text style={styles.compareMeta}>正常 {comparison.currentIdealShare}%</Text>
-        </View>
+      <View style={styles.reportDataGrid}>
+        <ReportDataItem label={`正常 ${comparison.previousIdealShare}%`} value={`${comparison.previousCount}次`} />
+        <ReportDataItem label="记录变化" tone={comparison.countDelta >= 0 ? "active" : "warning"} value={hasRecords ? countDeltaText : "--"} />
+        <ReportDataItem label={`正常 ${comparison.currentIdealShare}%`} tone="active" value={`${comparison.currentCount}次`} />
       </View>
       <View style={styles.compareFoot}>
         <Text style={styles.compareFootText}>{hasRecords ? `正常形态变化 ${idealDeltaText}` : "双周记录积累后，会显示变化方向。"}</Text>
@@ -455,21 +455,30 @@ function MonthlyReportCard({
         </View>
         <Image source={trendsMascot} style={styles.monthMascot} />
       </View>
-      <View style={styles.monthBadgeRow}>
-        <View style={styles.monthBadge}>
-          <Text style={styles.monthBadgeValue}>{total}次</Text>
-          <Text style={styles.monthBadgeLabel}>记录</Text>
-        </View>
-        <View style={styles.monthBadge}>
-          <Text style={styles.monthBadgeValue}>{idealShare}%</Text>
-          <Text style={styles.monthBadgeLabel}>正常占比</Text>
-        </View>
-        <View style={styles.monthBadge}>
-          <Text style={styles.monthBadgeValue}>{topTime}</Text>
-          <Text style={styles.monthBadgeLabel}>常见时段</Text>
-        </View>
+      <View style={styles.reportDataGrid}>
+        <ReportDataItem label="记录" value={`${total}次`} />
+        <ReportDataItem label="正常占比" tone="active" value={`${idealShare}%`} />
+        <ReportDataItem label="常见时段" value={topTime} />
       </View>
     </Card>
+  );
+}
+
+function ReportDataItem({ label, tone = "neutral", value }: { label: string; tone?: "active" | "neutral" | "warning"; value: string }) {
+  return (
+    <View style={[styles.reportDataItem, tone === "active" && styles.reportDataItemActive, tone === "warning" && styles.reportDataItemWarning]}>
+      <Text
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+        numberOfLines={1}
+        style={[styles.reportDataValue, tone === "active" && styles.reportDataValueActive, tone === "warning" && styles.reportDataValueWarning]}
+      >
+        {value}
+      </Text>
+      <Text adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.reportDataLabel, tone === "active" && styles.reportDataLabelActive, tone === "warning" && styles.reportDataLabelWarning]}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -671,15 +680,27 @@ function TrendRangeSheet({ onClose, onSelect, selectedRange, visible }: { onClos
 }
 
 const styles = StyleSheet.create({
+  root: {
+    backgroundColor: colors.background,
+    flex: 1,
+  },
   scroll: {
     backgroundColor: colors.background,
     flex: 1,
   },
   screen: {
     gap: spacing.lg,
-    paddingBottom: 120,
+    paddingBottom: 140,
+    paddingHorizontal: 20,
+    paddingTop: 0,
+  },
+  fixedHeader: {
+    backgroundColor: colors.background,
+    gap: spacing.lg,
+    paddingBottom: spacing.lg,
     paddingHorizontal: 20,
     paddingTop: 50,
+    zIndex: 2,
   },
   header: {
     alignItems: "flex-end",
@@ -755,76 +776,74 @@ const styles = StyleSheet.create({
   weekReportCard: {
     backgroundColor: colors.surface,
     borderColor: "rgba(137,181,154,0.18)",
-    gap: spacing.lg,
+    gap: spacing.md,
     overflow: "hidden",
   },
-  weekReportHeader: {
+  overviewHeader: {
+    alignItems: "flex-start",
     flexDirection: "row",
-    minHeight: 88,
+    justifyContent: "space-between",
+    minHeight: 78,
   },
   reportCopy: {
     flex: 1,
     paddingRight: spacing.sm,
   },
-  weekMascot: {
-    height: 92,
-    marginRight: -6,
-    marginTop: -8,
+  overviewMascot: {
+    height: 74,
+    marginRight: -4,
+    marginTop: -10,
     resizeMode: "contain",
-    width: 92,
+    width: 74,
   },
-  weekStatusBody: {
-    alignItems: "stretch",
+  reportDataGrid: {
     flexDirection: "row",
-    gap: spacing.md,
-  },
-  weekCountBadge: {
-    alignItems: "center",
-    backgroundColor: colors.primaryMuted,
-    borderColor: "rgba(137,181,154,0.42)",
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: "center",
-    minHeight: 110,
-    width: 96,
-  },
-  weekCountValue: {
-    color: colors.primaryDark,
-    fontSize: 36,
-    fontWeight: "900",
-    lineHeight: 40,
-  },
-  weekCountLabel: {
-    color: colors.primaryDark,
-    fontSize: 12,
-    fontWeight: "800",
-    marginTop: 4,
-  },
-  weekSignals: {
-    flex: 1,
     gap: spacing.sm,
-    justifyContent: "center",
   },
-  weekSignalRow: {
+  reportDataItem: {
     alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderColor: colors.border,
+    backgroundColor: colors.background,
+    borderColor: "rgba(0,0,0,0.03)",
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    minHeight: 32,
-    paddingHorizontal: spacing.md,
+    flex: 1,
+    minHeight: 68,
+    justifyContent: "center",
+    paddingHorizontal: spacing.xs,
   },
-  weekSignalLabel: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "700",
+  reportDataItemActive: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: "rgba(137,181,154,0.36)",
   },
-  weekSignalValue: {
+  reportDataItemWarning: {
+    backgroundColor: colors.yellowMuted,
+    borderColor: "rgba(217,130,43,0.2)",
+  },
+  reportDataValue: {
     color: colors.text,
-    fontSize: 13,
+    fontSize: 18,
     fontWeight: "900",
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  reportDataValueActive: {
+    color: colors.primaryDark,
+  },
+  reportDataValueWarning: {
+    color: colors.warning,
+  },
+  reportDataLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "800",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  reportDataLabelActive: {
+    color: colors.primaryDark,
+  },
+  reportDataLabelWarning: {
+    color: colors.warning,
   },
   emptyReportStrip: {
     alignItems: "center",
@@ -848,10 +867,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     overflow: "hidden",
   },
-  fortnightHeader: {
-    alignItems: "flex-start",
-    flexDirection: "row",
-  },
   compareMark: {
     alignItems: "center",
     backgroundColor: colors.primaryMuted,
@@ -859,64 +874,6 @@ const styles = StyleSheet.create({
     height: 40,
     justifyContent: "center",
     width: 40,
-  },
-  comparePanel: {
-    alignItems: "stretch",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  compareColumn: {
-    alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderColor: colors.border,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    flex: 1,
-    justifyContent: "center",
-    minHeight: 88,
-    paddingHorizontal: spacing.xs,
-  },
-  compareColumnActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
-  },
-  compareLabel: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  compareValue: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: "900",
-    marginTop: 6,
-  },
-  compareMeta: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginTop: 4,
-  },
-  compareBridge: {
-    alignItems: "center",
-    justifyContent: "center",
-    width: 66,
-  },
-  compareDelta: {
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  compareDeltaPositive: {
-    color: colors.primaryDark,
-  },
-  compareDeltaCalm: {
-    color: colors.warning,
-  },
-  compareBridgeText: {
-    color: colors.muted,
-    fontSize: 10,
-    fontWeight: "800",
-    marginTop: 4,
   },
   compareFoot: {
     backgroundColor: colors.surfaceSoft,
@@ -978,32 +935,6 @@ const styles = StyleSheet.create({
     marginRight: -12,
     resizeMode: "contain",
     width: 70,
-  },
-  monthBadgeRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  monthBadge: {
-    alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderColor: colors.border,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    flex: 1,
-    minHeight: 56,
-    justifyContent: "center",
-    paddingHorizontal: spacing.xs,
-  },
-  monthBadgeValue: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "900",
-  },
-  monthBadgeLabel: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginTop: 4,
   },
   chartCard: {
     gap: spacing.lg,
