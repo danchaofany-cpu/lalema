@@ -123,7 +123,7 @@ export default function TrendsScreen() {
       ? trends.summary
       : `${rangeLabel}记录 ${trends.total} 次。继续记录几天后，更容易看出规律。`
     : `${rangeLabel}还没有留下记录，去记一次来看看排便规律吧。`;
-  const chartTitle = selectedRange === 7 ? "本周排便波动" : selectedRange === 14 ? "排便与习惯追踪" : "30天习惯热力地图";
+  const chartTitle = selectedRange === 7 ? "本周排便波动" : selectedRange === 14 ? "排便与习惯追踪" : "30天排便节律";
   const idealCount = windowRecords.filter((record) => record.bristolType >= 3 && record.bristolType <= 5).length;
   const wellnessScore = trends.total ? Math.min(96, Math.round(58 + (idealCount / trends.total) * 28 + Math.min(trends.total / selectedRange, 1) * 10)) : 0;
   const windowIdealShare = idealShare(windowRecords);
@@ -152,11 +152,10 @@ export default function TrendsScreen() {
       ? selectedRange === 14
         ? "把排便日期和饮食习惯放在一起看，更容易发现哪几天身体有变化。"
         : selectedRange === 30
-          ? "坚持记录后，热力图会逐渐显出规律，适合观察长期作息和饮食影响。"
+          ? "坚持记录后，节律带会逐渐显出规律，适合观察长期作息和饮食影响。"
           : "这周的数据还在积累中，先关注记录频次和常见类型变化。"
       : dailyCopy?.trends.lowDataHint ?? "记录一次后，这里会生成近期状态、频率图和温和建议。");
 
-  const countForDay = (date: Date) => recordsByDay.get(dateKey(date))?.length ?? 0;
   const recordsForDay = (date: Date) => recordsByDay.get(dateKey(date)) ?? [];
   const segmentButtonWidth = segmentWidth > 0 ? (segmentWidth - 4) / rangeOptions.length : 0;
   const segmentTranslateX = rangeProgress.interpolate({
@@ -281,14 +280,8 @@ export default function TrendsScreen() {
                 <Text style={styles.cardTitle}>{chartTitle}</Text>
                 <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
               </View>
-              {selectedRange === 30 && hasRecords ? (
-                <View style={styles.scoreBadge}>
-                  <Text style={styles.scoreValue}>{wellnessScore}</Text>
-                  <Text style={styles.scoreLabel}>分</Text>
-                </View>
-              ) : null}
             </View>
-            <FrequencyView countForDay={countForDay} days={trendDays} recordsForDay={recordsForDay} selectedRange={selectedRange} />
+            <FrequencyView days={trendDays} rangeRecords={windowRecords} recordsForDay={recordsForDay} selectedRange={selectedRange} />
           </Card>
 
           <Card style={styles.insightCard}>
@@ -481,18 +474,21 @@ function MonthlyReportCard({
 }
 
 function FrequencyView({
-  countForDay,
   days,
+  rangeRecords,
   recordsForDay,
   selectedRange,
 }: {
-  countForDay: (date: Date) => number;
   days: Date[];
-  recordsForDay: (date: Date) => Array<{ habits: string[] }>;
+  rangeRecords: BowelRecord[];
+  recordsForDay: (date: Date) => BowelRecord[];
   selectedRange: TrendWindowDays;
 }) {
+  const rangeRecordIds = new Set(rangeRecords.map((record) => record.id));
+  const scopedRecordsForDay = (date: Date) => recordsForDay(date).filter((record) => rangeRecordIds.has(record.id));
+
   if (selectedRange === 7) {
-    const counts = days.map((day) => countForDay(day));
+    const counts = days.map((day) => scopedRecordsForDay(day).length);
     const maxCount = Math.max(...counts, 1);
     return (
       <View style={styles.frequencyClip}>
@@ -536,7 +532,7 @@ function FrequencyView({
           {rows.map((row, rowIndex) => (
             <View key={`week-${rowIndex}`} style={styles.fourteenRow}>
               {row.map((day, columnIndex) => {
-                const dayRecords = recordsForDay(day);
+                const dayRecords = scopedRecordsForDay(day);
                 const count = dayRecords.length;
                 const level = activityLevel(count);
                 const isToday = rowIndex === rows.length - 1 && columnIndex === row.length - 1;
@@ -574,53 +570,64 @@ function FrequencyView({
     );
   }
 
+  const daySummaries = days.map((day, index) => {
+    const dayRecords = scopedRecordsForDay(day);
+    const count = dayRecords.length;
+    const hasAttention = dayRecords.some((record) => record.tendency !== "正常");
+    const hasIdeal = dayRecords.some((record) => record.bristolType >= 3 && record.bristolType <= 5);
+    return {
+      count,
+      day,
+      hasAttention,
+      hasIdeal,
+      isToday: index === days.length - 1,
+    };
+  });
+  const recordedDays = daySummaries.filter((item) => item.count > 0).length;
+  const normalShare = idealShare(rangeRecords);
+  const attentionDays = daySummaries.filter((item) => item.hasAttention).length;
+  const dateRange = days.length ? `${formatDay(days[0])} - ${formatDay(days[days.length - 1])}` : "";
+
   return (
-    <View style={styles.calendarFrequency}>
-      <View style={styles.frequencyLegend}>
-        <Text style={styles.frequencyLegendText}>近30天记录热力</Text>
-        <View style={styles.legendDots}>
-          <View style={[styles.legendDot, styles.dayCellFillEmpty]} />
-          <View style={[styles.legendDot, styles.dayCellFillSingle]} />
-          <View style={[styles.legendDot, styles.dayCellFillMulti]} />
-        </View>
+    <View style={styles.rhythmPanel}>
+      <View style={styles.rhythmHeader}>
+        <Text style={styles.frequencyLegendText}>近30天节律</Text>
+        <Text style={styles.rhythmDateRange}>{dateRange}</Text>
       </View>
-      <View style={[styles.dayGrid, styles.dayGridThirty]}>
-        {rows.map((row, rowIndex) => (
-          <View key={`row-${rowIndex}`} style={styles.dayGridRow}>
-            {row.map((day, columnIndex) => {
-              const count = countForDay(day);
-              const level = activityLevel(count);
-              const isToday = rowIndex === rows.length - 1 && columnIndex === row.length - 1;
-              return (
-                <View
-                  key={day.toISOString()}
-                  style={[
-                    styles.dayCell,
-                    styles.dayCellThirty,
-                    level === "empty" && styles.dayCellFillEmpty,
-                    level === "single" && styles.dayCellFillSingle,
-                    level === "multi" && styles.dayCellFillMulti,
-                    isToday && styles.dayCellToday,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dayCellDate,
-                      styles.dayCellDateCompact,
-                      level !== "empty" && styles.dayCellDateActive,
-                      level === "multi" && styles.dayCellTextStrong,
-                    ]}
-                  >
-                    {formatDayNumber(day)}
-                  </Text>
-                </View>
-              );
-            })}
-            {Array.from({ length: columns - row.length }).map((_, fillerIndex) => (
-              <View key={`filler-${rowIndex}-${fillerIndex}`} style={[styles.dayCell, styles.dayCellThirty, styles.dayCellFiller]} />
-            ))}
-          </View>
-        ))}
+      <View style={styles.rhythmStrip}>
+        {daySummaries.map((item, index) => {
+          const height = item.count <= 0 ? 18 : item.count === 1 ? 34 : 48;
+          const showLabel = index === 0 || index === 9 || index === 19 || item.isToday;
+          return (
+            <View key={item.day.toISOString()} style={styles.rhythmDay}>
+              <View
+                style={[
+                  styles.rhythmBar,
+                  { height },
+                  item.count <= 0 && styles.rhythmBarEmpty,
+                  item.count > 0 && item.hasIdeal && styles.rhythmBarNormal,
+                  item.hasAttention && styles.rhythmBarAttention,
+                  item.isToday && styles.rhythmBarToday,
+                ]}
+              />
+              <Text style={[styles.rhythmDayLabel, item.isToday && styles.activeText]}>{showLabel ? formatDayNumber(item.day) : ""}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={styles.rhythmStatsRow}>
+        <View style={styles.rhythmStat}>
+          <Text style={styles.rhythmStatValue}>{recordedDays}天</Text>
+          <Text style={styles.rhythmStatLabel}>有记录</Text>
+        </View>
+        <View style={styles.rhythmStat}>
+          <Text style={styles.rhythmStatValue}>{normalShare}%</Text>
+          <Text style={styles.rhythmStatLabel}>正常占比</Text>
+        </View>
+        <View style={styles.rhythmStat}>
+          <Text style={[styles.rhythmStatValue, attentionDays > 0 && styles.rhythmStatWarn]}>{attentionDays}天</Text>
+          <Text style={styles.rhythmStatLabel}>需留意</Text>
+        </View>
       </View>
     </View>
   );
@@ -1024,27 +1031,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: spacing.xs,
   },
-  scoreBadge: {
-    alignItems: "baseline",
-    backgroundColor: colors.primaryMuted,
-    borderColor: "rgba(137,181,154,0.45)",
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    gap: 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  scoreValue: {
-    color: colors.primaryDark,
-    fontSize: 22,
-    fontWeight: "900",
-  },
-  scoreLabel: {
-    color: colors.primaryDark,
-    fontSize: 12,
-    fontWeight: "900",
-  },
   insightCard: {
     alignItems: "flex-start",
     backgroundColor: colors.surfacePure,
@@ -1184,6 +1170,90 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
+  rhythmPanel: {
+    gap: spacing.lg,
+  },
+  rhythmHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  rhythmDateRange: {
+    color: colors.subtle,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  rhythmStrip: {
+    alignItems: "flex-end",
+    backgroundColor: colors.surfaceSoft,
+    borderRadius: 20,
+    flexDirection: "row",
+    gap: 3,
+    minHeight: 104,
+    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  rhythmDay: {
+    alignItems: "center",
+    flex: 1,
+    gap: 6,
+    justifyContent: "flex-end",
+    minWidth: 0,
+  },
+  rhythmBar: {
+    borderColor: "transparent",
+    borderRadius: 8,
+    borderWidth: 1.5,
+    width: "100%",
+  },
+  rhythmBarEmpty: {
+    backgroundColor: colors.surfacePure,
+  },
+  rhythmBarNormal: {
+    backgroundColor: colors.primaryMuted,
+  },
+  rhythmBarAttention: {
+    backgroundColor: colors.yellowMuted,
+    borderColor: "rgba(217,130,43,0.28)",
+  },
+  rhythmBarToday: {
+    borderColor: colors.primary,
+  },
+  rhythmDayLabel: {
+    color: colors.subtle,
+    fontSize: 10,
+    fontWeight: "900",
+    height: 14,
+  },
+  rhythmStatsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  rhythmStat: {
+    alignItems: "center",
+    backgroundColor: colors.surfacePure,
+    borderColor: colors.border,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    flex: 1,
+    minHeight: 58,
+    justifyContent: "center",
+  },
+  rhythmStatValue: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  rhythmStatWarn: {
+    color: colors.warning,
+  },
+  rhythmStatLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "800",
+    marginTop: 4,
+  },
   fourteenGrid: {
     gap: spacing.md,
   },
@@ -1244,31 +1314,6 @@ const styles = StyleSheet.create({
     height: 10,
     width: 10,
   },
-  dayGrid: {
-    gap: spacing.sm,
-  },
-  dayGridThirty: {
-    minHeight: 104,
-  },
-  dayGridRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  dayCell: {
-    alignItems: "center",
-    borderColor: "transparent",
-    borderRadius: 16,
-    borderWidth: 1.5,
-    justifyContent: "center",
-  },
-  dayCellThirty: {
-    aspectRatio: 1,
-    borderRadius: 11,
-    flex: 1,
-  },
-  dayCellFiller: {
-    backgroundColor: "transparent",
-  },
   dayCellFillEmpty: {
     backgroundColor: colors.surfaceSoft,
   },
@@ -1280,14 +1325,6 @@ const styles = StyleSheet.create({
   },
   dayCellToday: {
     borderColor: colors.primary,
-  },
-  dayCellDate: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  dayCellDateCompact: {
-    fontSize: 11,
   },
   dayCellDateActive: {
     color: colors.text,
