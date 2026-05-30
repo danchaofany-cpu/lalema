@@ -160,6 +160,8 @@ requireIncludes("apps/mobile/app/profile.tsx", [
   "confirmClearAllRecords",
   "buildRecordsExportPayload",
   "buildRecordsCsv",
+  "downloadUrl",
+  "Linking.openURL",
 ]);
 
 requireIncludes("packages/shared/src/recordsExport.ts", [

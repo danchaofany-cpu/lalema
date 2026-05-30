@@ -5,7 +5,7 @@ import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type ImageSourcePropType } from "react-native";
+import { Animated, Image, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type ImageSourcePropType } from "react-native";
 import { fetchAppVersion, submitFeedback } from "../src/api/appClient";
 import { getUserProfile, saveUserProfile, type BuiltinAvatarId, type UserProfile } from "../src/data/userProfileRepository";
 import { useRecordsStore } from "../src/store/recordsStore";
@@ -228,10 +228,18 @@ export default function ProfileScreen() {
     setIsCheckingUpdate(true);
     try {
       const result = await fetchAppVersion(appVersion);
-      if (result.forceUpdate) {
+      const shouldUpdate = result.forceUpdate || result.updateAvailable;
+      if (shouldUpdate && result.downloadUrl) {
+        showToast(`${result.title}：正在打开 ${result.latestVersion}`);
+        try {
+          await Linking.openURL(result.downloadUrl);
+        } catch {
+          showToast("更新链接打不开，请稍后再试");
+        }
+      } else if (result.forceUpdate) {
         showToast(`${result.title}：请更新到 ${result.latestVersion}`);
       } else if (result.updateAvailable) {
-        showToast(`${result.title}：最新版本 ${result.latestVersion}`);
+        showToast(`发现新版本 ${result.latestVersion}，暂时没有下载链接`);
       } else {
         showToast(`当前已是最新的 v${result.currentVersion} 版本`);
       }
