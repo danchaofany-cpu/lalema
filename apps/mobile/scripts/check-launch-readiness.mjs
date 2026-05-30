@@ -136,11 +136,13 @@ requireIncludes("apps/mobile/app/_layout.tsx", [
   'title: "今日"',
   'title: "趋势"',
   'title: "我的"',
-  'name="privacy" options={{ href: null }}',
-  'name="ai-info" options={{ href: null }}',
-  'name="about" options={{ href: null }}',
-  'name="reminder-info" options={{ href: null }}',
-  'name="support" options={{ href: null }}',
+  "mainViewport",
+  "mainSlider",
+  '"privacy"',
+  '"ai-info"',
+  '"about"',
+  '"reminder-info"',
+  '"support"',
 ]);
 
 requireIncludes("apps/mobile/app/record.tsx", [

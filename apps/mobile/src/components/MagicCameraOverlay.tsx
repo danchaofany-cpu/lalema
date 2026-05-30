@@ -1,7 +1,7 @@
 import { CameraView, type CameraType, type FlashMode, useCameraPermissions } from "expo-camera";
 import { Camera, ImagePlus, RefreshCw, ShieldCheck, X, Zap } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { colors, spacing } from "../theme";
 
 export type MagicCameraOutcome =
@@ -26,6 +26,7 @@ export function MagicCameraOverlay({ onClose, onFallbackCamera, onFinish, onOpen
   const [mounted, setMounted] = useState(visible);
   const [isCapturing, setIsCapturing] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  const [cameraSurfaceReady, setCameraSurfaceReady] = useState(false);
   const [cameraAvailable, setCameraAvailable] = useState(true);
   const [cameraMountError, setCameraMountError] = useState("");
   const [facing, setFacing] = useState<CameraType>("back");
@@ -40,7 +41,8 @@ export function MagicCameraOverlay({ onClose, onFallbackCamera, onFinish, onOpen
   const hasPermission = permission?.granted === true;
   const canAskAgain = permission?.canAskAgain !== false;
   const cameraBlocked = permission && !permission.granted && !canAskAgain;
-  const hasLiveCamera = visible && cameraAvailable && hasPermission && !cameraMountError;
+  const cameraStarting = hasPermission && cameraAvailable && !cameraMountError && !cameraSurfaceReady;
+  const hasLiveCamera = visible && cameraSurfaceReady && cameraAvailable && hasPermission && !cameraMountError;
   const compactLayout = height < 720;
   const screenHeight = height + 80;
   const frameWidth = Math.min(width - 56, 330);
@@ -51,6 +53,7 @@ export function MagicCameraOverlay({ onClose, onFallbackCamera, onFinish, onOpen
       setMounted(true);
       setIsCapturing(false);
       setCameraReady(false);
+      setCameraSurfaceReady(false);
       setCameraMountError("");
       setMessage("镜头准备中");
       slide.setValue(1);
@@ -64,9 +67,15 @@ export function MagicCameraOverlay({ onClose, onFallbackCamera, onFinish, onOpen
         stiffness: 180,
         toValue: 0,
         useNativeDriver: true,
-      }).start();
+      }).start(({ finished }) => {
+        if (finished) {
+          setCameraSurfaceReady(true);
+        }
+      });
       return;
     }
+
+    setCameraSurfaceReady(false);
 
     if (!mounted) {
       return;
@@ -90,6 +99,14 @@ export function MagicCameraOverlay({ onClose, onFallbackCamera, onFinish, onOpen
     }
 
     let active = true;
+
+    if (Platform.OS !== "web") {
+      setCameraAvailable(true);
+      return () => {
+        active = false;
+      };
+    }
+
     CameraView.isAvailableAsync()
       .then((available) => {
         if (active) {
@@ -327,12 +344,12 @@ export function MagicCameraOverlay({ onClose, onFallbackCamera, onFinish, onOpen
                 />
               ) : (
                 <View style={styles.permissionState}>
-                  {permission === null && cameraAvailable ? <ActivityIndicator color={colors.primary} size="small" /> : <Camera color={colors.primaryDark} size={30} strokeWidth={2.2} />}
-                  <Text style={styles.permissionTitle}>{cameraBlocked ? "相机权限未开启" : cameraAvailable ? "开启相机取景" : "这台设备没有可用相机"}</Text>
+                  {cameraStarting || (permission === null && cameraAvailable) ? <ActivityIndicator color={colors.primary} size="small" /> : <Camera color={colors.primaryDark} size={30} strokeWidth={2.2} />}
+                  <Text style={styles.permissionTitle}>{cameraStarting ? "镜头准备中" : cameraBlocked ? "相机权限未开启" : cameraAvailable ? "开启相机取景" : "这台设备没有可用相机"}</Text>
                   <Text style={styles.permissionText}>
-                    {cameraBlocked || !cameraAvailable || cameraMountError ? "可以先用系统相机，拍好后继续识别。" : "授权后会进入实时取景，不满意也可以从相册上传。"}
+                    {cameraStarting ? "正在准备取景器，不会影响你改用系统相机或相册。" : cameraBlocked || !cameraAvailable || cameraMountError ? "可以先用系统相机，拍好后继续识别。" : "授权后会进入实时取景，不满意也可以从相册上传。"}
                   </Text>
-                  {canAskAgain && cameraAvailable && !cameraMountError ? (
+                  {!hasPermission && canAskAgain && cameraAvailable && !cameraMountError ? (
                     <Pressable disabled={isCapturing} onPress={() => void requestCameraAccess()} style={styles.permissionButton}>
                       <Text style={styles.permissionButtonText}>开启相机</Text>
                     </Pressable>

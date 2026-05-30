@@ -50,6 +50,12 @@ describe("AiController", () => {
       .expect(201)
       .expect(({ body }) => {
         expect(body.provider).toBe("mock-ai");
+        expect(body.title.length).toBeGreaterThanOrEqual(6);
+        expect(body.title.length).toBeLessThanOrEqual(10);
+        expect(body.summary.length).toBeGreaterThanOrEqual(20);
+        expect(body.summary.length).toBeLessThanOrEqual(35);
+        expect(body.action_tags).toHaveLength(2);
+        expect(body.action_tags.every((tag: string) => tag.length >= 8 && tag.length <= 15)).toBe(true);
         expect(body.advice).toContain("记录");
         expect(body.todayHint).toContain("记录");
         expect(body.observations.length).toBeGreaterThan(0);

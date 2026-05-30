@@ -1,69 +1,132 @@
-import { Tabs, usePathname } from "expo-router";
+import { type Href, router, Stack, usePathname } from "expo-router";
 import { ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View, type ColorValue } from "react-native";
 import { ProcessingOverlay } from "../src/components/ProcessingOverlay";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors } from "../src/theme";
+import HomeScreen from "./index";
+import ProfileScreen from "./profile";
+import TrendsScreen from "./trends";
 
-const tabs = [
-  { key: "index", title: "今日", Icon: Home },
-  { key: "trends", title: "趋势", Icon: ChartPie },
-  { key: "profile", title: "我的", Icon: UserRound },
+const mainSpringEasing = Easing.bezier(0.2, 0.9, 0.3, 1.12);
+const mainRoutes = [
+  { key: "index", path: "/" as const, title: "今日", Icon: Home, Screen: HomeScreen },
+  { key: "trends", path: "/trends" as const, title: "趋势", Icon: ChartPie, Screen: TrendsScreen },
+  { key: "profile", path: "/profile" as const, title: "我的", Icon: UserRound, Screen: ProfileScreen },
 ];
 
-function PrototypeTabBar({ descriptors, navigation, state }: any) {
+const hiddenStackRoutes = [
+  "knowledge",
+  "record",
+  "history",
+  "records/[id]",
+  "privacy",
+  "ai-info",
+  "about",
+  "reminder-info",
+  "support",
+];
+
+const getMainIndex = (pathname: string) => {
+  const matchedIndex = mainRoutes.findIndex((route) => route.path === pathname);
+  return matchedIndex >= 0 ? matchedIndex : 0;
+};
+
+const isMainPath = (pathname: string) => mainRoutes.some((route) => route.path === pathname);
+
+function AppShell() {
   const pathname = usePathname();
-  const indicator = useRef(new Animated.Value(0)).current;
-  const visibleRoutes = state.routes.filter((route: any) => descriptors[route.key]?.options?.href !== null);
-  const activeRoute = state.routes[state.index];
-  const activeOptions = descriptors[activeRoute.key]?.options ?? {};
-  const activeIndex = Math.max(0, visibleRoutes.findIndex((route: any) => route.key === activeRoute.key));
+  const { width } = useWindowDimensions();
+  const activeIndex = getMainIndex(pathname);
+  const mainProgress = useRef(new Animated.Value(activeIndex)).current;
+  const navPressScales = useRef(mainRoutes.map(() => new Animated.Value(1))).current;
+  const sliderWidth = width * mainRoutes.length;
 
   useEffect(() => {
-    Animated.spring(indicator, {
-      damping: 12,
-      mass: 0.85,
-      stiffness: 170,
+    Animated.timing(mainProgress, {
+      duration: 520,
+      easing: mainSpringEasing,
       toValue: activeIndex,
       useNativeDriver: true,
     }).start();
-  }, [activeIndex, indicator]);
+  }, [activeIndex, mainProgress]);
 
-  if (!["/", "/trends", "/profile"].includes(pathname) || activeOptions.href === null) {
-    return null;
-  }
+  const mainTranslateX = mainProgress.interpolate({
+    inputRange: [0, 1, 2],
+    outputRange: [0, -width, -width * 2],
+  });
+  const indicatorTranslateX = mainProgress.interpolate({
+    inputRange: [0, 1, 2],
+    outputRange: [0, 82, 164],
+  });
+
+  const springNavScale = (index: number, toValue: number) => {
+    Animated.spring(navPressScales[index], {
+      damping: 9,
+      mass: 0.55,
+      stiffness: 260,
+      toValue,
+      useNativeDriver: true,
+    }).start();
+  };
 
   return (
-    <View style={styles.tabShell}>
-      <Animated.View style={[styles.navIndicator, { transform: [{ translateX: indicator.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 82, 164] }) }] }]} />
-      {visibleRoutes.map((route: any) => {
-        const option = descriptors[route.key]?.options ?? {};
-        const config = tabs.find((item) => item.key === route.name);
-        if (!config) {
-          return null;
-        }
-        const focused = route.key === activeRoute.key;
-        const color = focused ? colors.text : colors.navInactive;
-        const Icon = config.Icon;
+    <View style={styles.mainViewport}>
+      <Animated.View style={[styles.mainSlider, { transform: [{ translateX: mainTranslateX }], width: sliderWidth }]}>
+        {mainRoutes.map((route) => {
+          const Screen = route.Screen;
+          return (
+            <View key={route.key} style={[styles.mainView, { width }]}>
+              <Screen />
+            </View>
+          );
+        })}
+      </Animated.View>
 
-        return (
-          <Pressable
-            accessibilityRole="button"
-            key={route.key}
-            onPress={() => navigation.navigate(route.name)}
-            style={({ pressed }) => [styles.navItem, pressed && styles.navPressed]}
-          >
-            <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.5 : 2} />
-            <Text style={[styles.navText, focused && styles.navTextActive]}>{option.title ?? config.title}</Text>
-          </Pressable>
-        );
-      })}
+      <View style={styles.tabShell}>
+        <Animated.View style={[styles.navIndicator, { transform: [{ translateX: indicatorTranslateX }] }]} />
+        {mainRoutes.map((route, index) => {
+          const focused = index === activeIndex;
+          const color = focused ? colors.text : colors.navInactive;
+          const Icon = route.Icon;
+
+          return (
+            <Pressable
+              accessibilityRole="button"
+              key={route.key}
+              onPress={() => router.replace(route.path as Href)}
+              onPressIn={() => springNavScale(index, 1.15)}
+              onPressOut={() => springNavScale(index, 1)}
+              style={styles.navItem}
+            >
+              <Animated.View style={[styles.navItemMotion, { transform: [{ scale: navPressScales[index] }] }]}>
+                <Icon color={color as ColorValue} size={22} strokeWidth={focused ? 2.5 : 2} />
+                <Text style={[styles.navText, focused && styles.navTextActive]}>{route.title}</Text>
+              </Animated.View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
+function RouteStack() {
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="trends" />
+      <Stack.Screen name="profile" />
+      {hiddenStackRoutes.map((route) => (
+        <Stack.Screen key={route} name={route} />
+      ))}
+    </Stack>
+  );
+}
+
 export default function Layout() {
+  const pathname = usePathname();
   const hydrate = useRecordsStore((state) => state.hydrate);
   const isHydrated = useRecordsStore((state) => state.isHydrated);
 
@@ -81,25 +144,7 @@ export default function Layout() {
 
   return (
     <View style={styles.root}>
-      <Tabs
-        tabBar={(props) => <PrototypeTabBar {...props} />}
-        screenOptions={{
-          headerShown: false,
-        }}
-      >
-        <Tabs.Screen name="index" options={{ title: "今日" }} />
-        <Tabs.Screen name="trends" options={{ title: "趋势" }} />
-        <Tabs.Screen name="profile" options={{ title: "我的" }} />
-        <Tabs.Screen name="knowledge" options={{ href: null }} />
-        <Tabs.Screen name="record" options={{ href: null }} />
-        <Tabs.Screen name="history" options={{ href: null }} />
-        <Tabs.Screen name="records/[id]" options={{ href: null }} />
-        <Tabs.Screen name="privacy" options={{ href: null }} />
-        <Tabs.Screen name="ai-info" options={{ href: null }} />
-        <Tabs.Screen name="about" options={{ href: null }} />
-        <Tabs.Screen name="reminder-info" options={{ href: null }} />
-        <Tabs.Screen name="support" options={{ href: null }} />
-      </Tabs>
+      {isMainPath(pathname) ? <AppShell /> : <RouteStack />}
       <ProcessingOverlay />
     </View>
   );
@@ -117,6 +162,19 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: colors.muted,
+  },
+  mainViewport: {
+    backgroundColor: colors.background,
+    flex: 1,
+    overflow: "hidden",
+  },
+  mainSlider: {
+    flexDirection: "row",
+    height: "100%",
+  },
+  mainView: {
+    height: "100%",
+    overflow: "hidden",
   },
   tabShell: {
     alignItems: "center",
@@ -151,13 +209,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 20,
     flex: 1,
+    justifyContent: "center",
+    zIndex: 1,
+  },
+  navItemMotion: {
+    alignItems: "center",
     gap: 4,
     justifyContent: "center",
     paddingVertical: 10,
-    zIndex: 1,
-  },
-  navPressed: {
-    transform: [{ scale: 0.92 }],
+    width: "100%",
   },
   navText: {
     color: colors.navInactive,

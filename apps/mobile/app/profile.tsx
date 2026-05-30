@@ -1,5 +1,5 @@
 import { buildRecordsCsv, buildRecordsExportPayload } from "@lalema/shared";
-import { Camera, ChevronLeft, ChevronRight, Dices, Download, FileText, LockKeyhole, Pencil, Sparkles, Trash2, X } from "lucide-react-native";
+import { Camera, ChevronLeft, ChevronRight, Dices, Download, FileText, LockKeyhole, MessageCircle, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -282,8 +282,10 @@ export default function ProfileScreen() {
         </View>
 
         <Pressable onPress={() => setProfileDialogVisible(true)} style={({ pressed }) => [styles.profileCard, pressed && styles.profileCardPressed]}>
-          <View style={styles.avatar}>
-            <Image source={getProfileAvatarSource(profile)} style={styles.avatarImage} />
+          <View style={styles.avatarFrame}>
+            <View style={styles.avatar}>
+              <Image source={getProfileAvatarSource(profile)} style={styles.avatarImage} />
+            </View>
           </View>
           <View style={styles.profileCopy}>
             <Text style={styles.profileName}>{profile.displayName}</Text>
@@ -303,8 +305,8 @@ export default function ProfileScreen() {
 
         <SectionTitle title="其他" />
         <View style={styles.settingsGroup}>
-          <SettingItem title="检查更新" rightText={isCheckingUpdate ? "检查中" : `v${appVersion}`} onPress={checkUpdate} />
-          <SettingItem title="反馈与支持" onPress={() => openSubPage("feedback")} />
+          <SettingItem icon={<RefreshCw color={colors.text} size={20} />} title="检查更新" rightText={isCheckingUpdate ? "检查中" : `v${appVersion}`} onPress={checkUpdate} />
+          <SettingItem icon={<MessageCircle color={colors.text} size={20} />} title="反馈与支持" onPress={() => openSubPage("feedback")} />
           <SettingItem danger icon={<Trash2 color={colors.danger} size={20} />} title="清空本地数据" onPress={() => setDialogVisible(true)} last />
         </View>
       </ScrollView>
@@ -803,7 +805,7 @@ function PrivacyContent() {
     <View style={styles.docCard}>
       <DocBlock title="1. 数据本地保存" text="当前版本默认把记录保存在你的设备本地。记录包含时间、状态、习惯和备注，不登录也可以使用。" />
       <DocBlock title="2. 不需要注册" text="应用采用匿名设备档案机制，不需要绑定手机号或社交账号，也不会因为没有账号而影响记录。" />
-      <DocBlock title="3. 随时导出或清空" text="你可以导出 CSV 文件，也可以清空本地数据。清空前建议先导出备份。" />
+      <DocBlock last title="3. 随时导出或清空" text="你可以导出 CSV 文件，也可以清空本地数据。清空前建议先导出备份。" />
     </View>
   );
 }
@@ -813,7 +815,7 @@ function AiContent() {
     <View style={styles.docCard}>
       <DocBlock title="AI 是怎么工作的？" text="拍照辅助会尝试提取图像里的形态和颜色特征，帮助你减少手动点选步骤。" />
       <DocBlock title="图片会被保存吗？" text="当前产品强调保存前确认。照片只用于辅助识别，最终记录以你确认后的字段为准。" />
-      <DocBlock title="它不是诊断" text="AI 结果只用于预填记录，不替代你的判断，也不提供疾病诊断。" />
+      <DocBlock last title="它不是诊断" text="AI 结果只用于预填记录，不替代你的判断，也不提供疾病诊断。" />
     </View>
   );
 }
@@ -851,9 +853,9 @@ function FeedbackContent({ isSubmitting, onSubmit }: { isSubmitting: boolean; on
   );
 }
 
-function DocBlock({ text, title }: { text: string; title: string }) {
+function DocBlock({ last = false, text, title }: { last?: boolean; text: string; title: string }) {
   return (
-    <View style={styles.docBlock}>
+    <View style={[styles.docBlock, last && styles.docBlockLast]}>
       <Text style={styles.docTitle}>{title}</Text>
       <Text style={styles.docText}>{text}</Text>
     </View>
@@ -886,9 +888,17 @@ const styles = StyleSheet.create({
   },
   profileCard: {
     alignItems: "center",
+    backgroundColor: colors.surfacePure,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     gap: spacing.lg,
     marginBottom: 32,
+    padding: spacing.lg,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
   },
   profileCardPressed: {
     opacity: 0.72,
@@ -897,10 +907,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.primary,
     borderRadius: 28,
-    overflow: "hidden",
     height: 56,
     justifyContent: "center",
+    overflow: "hidden",
     width: 56,
+  },
+  avatarFrame: {
+    alignItems: "center",
+    backgroundColor: colors.surfacePure,
+    borderColor: colors.border,
+    borderRadius: 34,
+    borderWidth: StyleSheet.hairlineWidth,
+    height: 68,
+    justifyContent: "center",
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    width: 68,
   },
   avatarImage: {
     height: "100%",
@@ -1031,18 +1054,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   docBlock: {
-    marginBottom: spacing.lg,
+    borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: spacing.xl,
+    paddingBottom: spacing.xl,
+  },
+  docBlockLast: {
+    borderBottomWidth: 0,
+    marginBottom: 0,
+    paddingBottom: 0,
   },
   docTitle: {
     color: colors.text,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "700",
+    lineHeight: 20,
     marginBottom: spacing.sm,
   },
   docText: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 23,
+    fontSize: 13,
+    lineHeight: 21,
   },
   exportIconBox: {
     alignItems: "center",
