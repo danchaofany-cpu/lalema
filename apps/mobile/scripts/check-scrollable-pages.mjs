@@ -2,14 +2,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const appDir = resolve(process.cwd(), "apps/mobile/app");
-const pages = ["index.tsx", "trends.tsx", "knowledge.tsx", "profile.tsx", "privacy.tsx", "ai-info.tsx", "about.tsx", "reminder-info.tsx"];
+const pages = ["index.tsx", "trends.tsx", "knowledge.tsx", "profile.tsx", "export.tsx", "privacy.tsx", "ai-info.tsx", "about.tsx", "reminder-info.tsx", "support.tsx"];
 const visibleTabs = ['title: "今日"', 'title: "趋势"', 'title: "我的"'];
 const hiddenRoutes = [
   '"knowledge"',
+  '"export"',
   '"privacy"',
   '"ai-info"',
   '"about"',
   '"reminder-info"',
+  '"support"',
 ];
 const failures = [];
 

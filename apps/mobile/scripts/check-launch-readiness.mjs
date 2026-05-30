@@ -138,6 +138,7 @@ requireIncludes("apps/mobile/app/_layout.tsx", [
   'title: "我的"',
   "mainViewport",
   "mainSlider",
+  '"export"',
   '"privacy"',
   '"ai-info"',
   '"about"',
@@ -155,13 +156,45 @@ requireIncludes("apps/mobile/app/record.tsx", [
 ]);
 
 requireIncludes("apps/mobile/app/profile.tsx", [
-  "导出 JSON",
-  "导出 CSV",
   "confirmClearAllRecords",
-  "buildRecordsExportPayload",
-  "buildRecordsCsv",
   "downloadUrl",
   "Linking.openURL",
+  'openRoute("/export")',
+  'openRoute("/privacy")',
+  'openRoute("/ai-info")',
+  'openRoute("/support")',
+]);
+
+requireIncludes("apps/mobile/app/export.tsx", [
+  "导出 JSON",
+  "导出 CSV",
+  "buildRecordsExportPayload",
+  "buildRecordsCsv",
+  "useAndroidBackHref(backHref)",
+  "returnToMainHref(backHref)",
+]);
+
+requireIncludes("apps/mobile/app/support.tsx", [
+  "发送反馈",
+  "submitFeedback",
+  "useAndroidBackHref(backHref)",
+  "returnToMainHref(backHref)",
+]);
+
+requireIncludes("apps/mobile/src/hooks/useAndroidBackHref.ts", [
+  'Platform.OS !== "android"',
+  '"hardwareBackPress"',
+  "returnToMainHref(href)",
+  "window.location.assign(href)",
+  'router.replace("/" as Href)',
+  "consumePendingMainHref",
+  "return true",
+]);
+
+requireIncludes("apps/mobile/app/_layout.tsx", [
+  "peekPendingMainHref",
+  "consumePendingMainHref",
+  "router.replace(pendingHref)",
 ]);
 
 requireIncludes("packages/shared/src/recordsExport.ts", [
@@ -181,6 +214,16 @@ requireIncludes("apps/mobile/app/ai-info.tsx", ["识别内容", "结果需要确
 requireIncludes("apps/mobile/app/reminder-info.tsx", ["提醒原则", "可能提醒的情况", "记录少时不提醒", "当前版本说明"]);
 requireIncludes("apps/mobile/app/about.tsx", ["产品定位", "适合怎么用", "当前版本", "重要说明"]);
 requireIncludes("apps/mobile/app/support.tsx", ["反馈时带上这些信息", "不要发送敏感照片", "数据问题先导出备份", "当前联系方式"]);
+
+const bottomSheetSource = read("apps/mobile/src/components/BottomSheetModal.tsx");
+if (bottomSheetSource.includes("startedNearTop || contentIsAtTop") || bottomSheetSource.includes("(startedNearTop || contentIsAtTop)")) {
+  failures.push("BottomSheetModal should not start drag dismissal from the entire content area.");
+}
+for (const snippet of ["nestedScrollEnabled", "keyboardShouldPersistTaps", "styles.dragZone", "dragZoneWidth", "dragZoneHeight"]) {
+  if (!bottomSheetSource.includes(snippet)) {
+    failures.push(`BottomSheetModal missing native scroll/drag guard: ${snippet}`);
+  }
+}
 
 requireIncludes("apps/mobile/.env.example", [
   "EXPO_PUBLIC_API_BASE_URL=https://lalema.onrender.com",

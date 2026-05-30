@@ -3,6 +3,7 @@ import { ChartPie, Home, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View, type ColorValue } from "react-native";
 import { ProcessingOverlay } from "../src/components/ProcessingOverlay";
+import { consumePendingMainHref, peekPendingMainHref } from "../src/hooks/useAndroidBackHref";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors } from "../src/theme";
 import HomeScreen from "./index";
@@ -21,6 +22,7 @@ const hiddenStackRoutes = [
   "record",
   "history",
   "records/[id]",
+  "export",
   "privacy",
   "ai-info",
   "about",
@@ -38,10 +40,18 @@ const isMainPath = (pathname: string) => mainRoutes.some((route) => route.path =
 function AppShell() {
   const pathname = usePathname();
   const { width } = useWindowDimensions();
-  const activeIndex = getMainIndex(pathname);
+  const pendingMainHref = peekPendingMainHref();
+  const activeIndex = getMainIndex(typeof pendingMainHref === "string" ? pendingMainHref : pathname);
   const mainProgress = useRef(new Animated.Value(activeIndex)).current;
   const navPressScales = useRef(mainRoutes.map(() => new Animated.Value(1))).current;
   const sliderWidth = width * mainRoutes.length;
+
+  useEffect(() => {
+    const pendingHref = consumePendingMainHref();
+    if (typeof pendingHref === "string" && pendingHref !== pathname) {
+      requestAnimationFrame(() => router.replace(pendingHref));
+    }
+  }, [pathname]);
 
   useEffect(() => {
     Animated.timing(mainProgress, {
