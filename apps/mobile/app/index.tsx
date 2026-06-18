@@ -18,7 +18,7 @@ import { colors, spacing } from "../src/theme";
 
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const deleteActionWidth = 112;
-const contentRevealOffset = 0;
+const contentRevealOffset = deleteActionWidth;
 const swipeOpenThreshold = 28;
 
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
@@ -84,6 +84,7 @@ export default function HomeScreen() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
   const depth = useRef(new Animated.Value(0)).current;
+  const customCameraEnabled = Platform.OS === "web" || process.env.EXPO_PUBLIC_ENABLE_CUSTOM_CAMERA === "true";
 
   const setDepth = (active: boolean) => {
     Animated.timing(depth, {
@@ -427,18 +428,20 @@ export default function HomeScreen() {
         hint={dailyCopy?.home.photoAssistHint}
         isPicking={isPickingPhoto}
         onClose={closePhotoChoice}
-        onPickCamera={openMagicCamera}
+        onPickCamera={customCameraEnabled ? openMagicCamera : () => void choosePhoto("camera")}
         onPickLibrary={() => void choosePhoto("library")}
         pickStatus={photoPickStatus}
         visible={photoChoiceVisible}
       />
-      <MagicCameraOverlay
-        visible={magicCameraVisible}
-        onClose={closeMagicCamera}
-        onFallbackCamera={() => pickPhotoWithImagePicker("camera")}
-        onFinish={finishMagicCamera}
-        onOpenLibrary={openLibraryFromMagicCamera}
-      />
+      {customCameraEnabled ? (
+        <MagicCameraOverlay
+          visible={magicCameraVisible}
+          onClose={closeMagicCamera}
+          onFallbackCamera={() => pickPhotoWithImagePicker("camera")}
+          onFinish={finishMagicCamera}
+          onOpenLibrary={openLibraryFromMagicCamera}
+        />
+      ) : null}
       <HistorySheet
         records={records}
         selectedRecordId={selectedHistoryRecordId}
@@ -639,7 +642,7 @@ function PhotoAssistSheet({
             <Text style={styles.photoLoadingText}>{pickStatus}</Text>
           </View>
         ) : null}
-        <Text style={styles.photoScope}>目前只适合识别清晰的排便照片；屏幕、包装、食物等普通物体会要求手动确认。</Text>
+        <Text style={styles.photoScope}>清晰排便照更准，其他内容会请你确认。</Text>
         {error ? <Text style={styles.photoError}>{error}</Text> : <Text style={styles.photoPrivacy}>{hint ?? "照片仅用于辅助填写，保存前你可以继续调整所有字段。"}</Text>}
     </BottomSheetModal>
   );

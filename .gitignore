@@ -4,6 +4,7 @@ node_modules/
 .expo-shared/
 dist/
 build/
+apps/mobile/builds/
 coverage/
 runtime/
 *.tsbuildinfo

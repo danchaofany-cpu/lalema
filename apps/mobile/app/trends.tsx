@@ -1,7 +1,7 @@
 import { buildTrendWindow, type BowelRecord, type BristolType, type DailyCopyResponse, type RecentAdviceResponse, type TrendWindowDays } from "@lalema/shared";
 import { CalendarDays, NotebookPen, TrendingUp } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { Card } from "../src/components/ui";
@@ -13,6 +13,11 @@ const trendsMascot = require("../assets/mascot/trends.png");
 const bristolTypes: BristolType[] = [1, 2, 3, 4, 5, 6, 7];
 const rangeOptions: TrendWindowDays[] = [7, 14, 30];
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const warmTrendSubtitle = "陪你看看最近的小信号";
+const blandTrendSubtitles = new Set(["趋势", "你的趋势", "你的肠道趋势"]);
+const springEasing = Easing.bezier(0.2, 0.9, 0.3, 1.12);
+const chartGrowthEasing = Easing.bezier(0.34, 1.56, 0.64, 1);
+const metricDuration = 700;
 
 const timeLabel = {
   morning: "清晨",
@@ -73,6 +78,51 @@ const mostCommonHabit = (records: BowelRecord[]) => {
   return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 };
 
+const parseMetricValue = (value: string) => {
+  const match = value.match(/^([+-]?)(\d+)(.*)$/);
+  if (!match) {
+    return null;
+  }
+  const [, sign, digits, suffix] = match;
+  const target = Number(`${sign === "-" ? "-" : ""}${digits}`);
+  return {
+    prefix: sign === "+" ? "+" : "",
+    suffix,
+    target,
+  };
+};
+
+const staggeredStyle = (progress: Animated.Value, index: number, step = 0.12, translateY = 15): Animated.WithAnimatedObject<ViewStyle> => {
+  const start = Math.min(0.82, index * step);
+  if (start <= 0) {
+    return {
+      opacity: progress,
+      transform: [
+        {
+          translateY: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [translateY, 0],
+          }),
+        },
+      ],
+    };
+  }
+  return {
+    opacity: progress.interpolate({
+      inputRange: [0, start, 1],
+      outputRange: [0, 0, 1],
+    }),
+    transform: [
+      {
+        translateY: progress.interpolate({
+          inputRange: [0, start, 1],
+          outputRange: [translateY, translateY, 0],
+        }),
+      },
+    ],
+  };
+};
+
 export default function TrendsScreen() {
   const allRecords = useRecordsStore((state) => state.records);
   const records = useMemo(() => allRecords.filter((record) => record.deletedAt === null), [allRecords]);
@@ -80,10 +130,12 @@ export default function TrendsScreen() {
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [dailyCopy, setDailyCopy] = useState<DailyCopyResponse | null>(null);
   const [recentAdvice, setRecentAdvice] = useState<RecentAdviceResponse | null>(null);
+  const [isRecentAdviceLoading, setIsRecentAdviceLoading] = useState(false);
   const [segmentWidth, setSegmentWidth] = useState(0);
+  const [rangeViewportWidth, setRangeViewportWidth] = useState(0);
   const rangeIndex = rangeOptions.indexOf(selectedRange);
   const rangeProgress = useRef(new Animated.Value(rangeIndex)).current;
-  const contentProgress = useRef(new Animated.Value(1)).current;
+  const contentProgress = useRef(new Animated.Value(0)).current;
   const trends = useMemo(() => buildTrendWindow(records, selectedRange), [records, selectedRange]);
   const trendDays = useMemo(() => recentDays(selectedRange), [selectedRange]);
   const windowRecords = useMemo(() => {
@@ -145,8 +197,10 @@ export default function TrendsScreen() {
       previousIdealShare: idealShare(previousRecords),
     };
   }, [recordsByDay, trendDays]);
-  const insightTitle = recentAdvice?.title ?? (selectedRange === 30 && hasRecords ? "月度状态小结" : hasRecords ? "近期身体信号" : "记录还不多");
+  const insightTitle = isRecentAdviceLoading ? "正在更新建议" : recentAdvice?.title ?? (selectedRange === 30 && hasRecords ? "月度状态小结" : hasRecords ? "近期身体信号" : "记录还不多");
   const insightBody =
+    isRecentAdviceLoading ? "便便精灵正在看这段趋势，先展示本地分析。" :
+    recentAdvice?.summary ??
     recentAdvice?.advice ??
     (hasRecords
       ? selectedRange === 14
@@ -155,7 +209,14 @@ export default function TrendsScreen() {
           ? "坚持记录后，节律带会逐渐显出规律，适合观察长期作息和饮食影响。"
           : "这周的数据还在积累中，先关注记录频次和常见类型变化。"
       : dailyCopy?.trends.lowDataHint ?? "记录一次后，这里会生成近期状态、频率图和温和建议。");
-  const headerSubtitle = dailyCopy?.trends.subtitle && dailyCopy.trends.subtitle !== "趋势" ? dailyCopy.trends.subtitle : "你的肠道趋势";
+  const apiTrendSubtitle = dailyCopy?.trends.subtitle?.trim();
+  const headerSubtitle = apiTrendSubtitle && !blandTrendSubtitles.has(apiTrendSubtitle) ? apiTrendSubtitle : warmTrendSubtitle;
+  const visibleAdviceChips = useMemo(() => {
+    const rawChips = recentAdvice?.action_tags ?? recentAdvice?.chips ?? (selectedRange === 14 ? ["多摄入高纤维果蔬", "保持规律作息节奏"] : ["多摄入高纤维果蔬", "保持规律记录节奏"]);
+    const duplicateWords = ["记录", "类型", "颜色", "规律", "正常占比", "正常", "光滑", "柔软"];
+    const filtered = rawChips.filter((chip) => !duplicateWords.some((word) => chip.includes(word)));
+    return (filtered.length >= 2 ? filtered : rawChips).slice(0, 2);
+  }, [recentAdvice?.action_tags, recentAdvice?.chips, selectedRange]);
 
   const recordsForDay = (date: Date) => recordsByDay.get(dateKey(date)) ?? [];
   const segmentButtonWidth = segmentWidth > 0 ? (segmentWidth - 4) / rangeOptions.length : 0;
@@ -163,39 +224,22 @@ export default function TrendsScreen() {
     inputRange: [0, 1, 2],
     outputRange: [0, segmentButtonWidth, segmentButtonWidth * 2],
   });
-  const contentTranslateY = contentProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [12, 0],
+  const rangeViewWidth = Math.max(1, rangeViewportWidth);
+  const rangeTranslateX = rangeProgress.interpolate({
+    inputRange: [0, 1, 2],
+    outputRange: [0, -rangeViewWidth, -rangeViewWidth * 2],
   });
-  const chartOpacity = contentProgress.interpolate({
-    inputRange: [0, 0.25, 1],
-    outputRange: [0, 0, 1],
-  });
-  const chartTranslateY = contentProgress.interpolate({
-    inputRange: [0, 0.25, 1],
-    outputRange: [18, 18, 0],
-  });
-  const insightOpacity = contentProgress.interpolate({
-    inputRange: [0, 0.45, 1],
-    outputRange: [0, 0, 1],
-  });
-  const insightTranslateY = contentProgress.interpolate({
-    inputRange: [0, 0.45, 1],
-    outputRange: [20, 20, 0],
-  });
-
   useEffect(() => {
-    Animated.spring(rangeProgress, {
-      damping: 14,
-      mass: 0.86,
-      stiffness: 190,
+    Animated.timing(rangeProgress, {
+      duration: 400,
+      easing: springEasing,
       toValue: rangeIndex,
       useNativeDriver: true,
     }).start();
     contentProgress.setValue(0);
     Animated.timing(contentProgress, {
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
+      duration: 520,
+      easing: springEasing,
       toValue: 1,
       useNativeDriver: true,
     }).start();
@@ -221,15 +265,19 @@ export default function TrendsScreen() {
 
   useEffect(() => {
     let active = true;
+    setRecentAdvice(null);
+    setIsRecentAdviceLoading(true);
     fetchRecentAdvice({ records: adviceRecords, windowDays: selectedRange })
       .then((advice) => {
         if (active) {
           setRecentAdvice(advice);
+          setIsRecentAdviceLoading(false);
         }
       })
       .catch(() => {
         if (active) {
           setRecentAdvice(null);
+          setIsRecentAdviceLoading(false);
         }
       });
     return () => {
@@ -270,64 +318,64 @@ export default function TrendsScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Animated.View style={styles.rangeContent}>
-            <Animated.View style={{ opacity: contentProgress, transform: [{ translateY: contentTranslateY }] }}>
-              {selectedRange === 7 ? (
-                <WeeklyReportCard
-                  dryCount={dryCount}
-                  hasRecords={hasRecords}
-                  overviewText={overviewText}
-                  topHabit={topHabit}
-                  topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
-                  topType={topType}
-                  total={trends.total}
-                />
-              ) : selectedRange === 14 ? (
-                <FortnightReportCard comparison={fortnightComparison} hasRecords={hasRecords} overviewText={overviewText} />
-              ) : (
-                <MonthlyReportCard
-                  hasRecords={hasRecords}
-                  idealShare={windowIdealShare}
-                  overviewText={overviewText}
-                  score={wellnessScore}
-                  topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
-                  total={trends.total}
-                />
-              )}
-            </Animated.View>
+          <View onLayout={(event) => setRangeViewportWidth(event.nativeEvent.layout.width)} style={styles.rangeViewport}>
+            <Animated.View style={[styles.rangeSlider, { transform: [{ translateX: rangeTranslateX }], width: rangeViewWidth * rangeOptions.length }]}>
+              {rangeOptions.map((range) => (
+                <View key={range} style={[styles.rangeView, { width: rangeViewWidth }]}>
+                  {range === selectedRange ? (
+                    <Animated.View style={styles.rangeContent}>
+                      <StaggeredView index={0} progress={contentProgress}>
+                        {selectedRange === 7 ? (
+                          <WeeklyReportCard
+                            dryCount={dryCount}
+                            hasRecords={hasRecords}
+                            overviewText={overviewText}
+                            topHabit={topHabit}
+                            topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
+                            topType={topType}
+                          />
+                        ) : selectedRange === 14 ? (
+                          <FortnightReportCard comparison={fortnightComparison} hasRecords={hasRecords} overviewText={overviewText} />
+                        ) : (
+                          <MonthlyReportCard
+                            hasRecords={hasRecords}
+                            idealShare={windowIdealShare}
+                            overviewText={overviewText}
+                            score={wellnessScore}
+                            topTime={topTimeKey ? timeLabel[topTimeKey] : "暂无"}
+                          />
+                        )}
+                      </StaggeredView>
 
-            <Animated.View style={{ opacity: chartOpacity, transform: [{ translateY: chartTranslateY }] }}>
-              <Card style={styles.chartCard}>
-                <View style={styles.chartHeader}>
-                  <View>
-                    <Text style={styles.cardTitle}>{chartTitle}</Text>
-                    <Text style={styles.cardHint}>{rangeLabel}共记录{trends.total}次</Text>
-                  </View>
-                </View>
-                <FrequencyView days={trendDays} rangeRecords={windowRecords} recordsForDay={recordsForDay} selectedRange={selectedRange} />
-              </Card>
-            </Animated.View>
+                      <StaggeredView index={1} progress={contentProgress}>
+                        <Card style={styles.chartCard}>
+                          <View style={styles.chartHeader}>
+                            <View>
+                              <Text style={styles.cardTitle}>{chartTitle}</Text>
+                            </View>
+                          </View>
+                          <FrequencyView days={trendDays} rangeRecords={windowRecords} recordsForDay={recordsForDay} selectedRange={selectedRange} />
+                        </Card>
+                      </StaggeredView>
 
-            <Animated.View style={{ opacity: insightOpacity, transform: [{ translateY: insightTranslateY }] }}>
-              <Card style={styles.insightCard}>
-                <View style={styles.insightIcon}>
-                  <NotebookPen color={colors.primaryDark} size={23} strokeWidth={2.5} />
-                </View>
-                <View style={styles.insightCopy}>
-                  <Text style={styles.insightTitle}>{insightTitle}</Text>
-                  <Text style={styles.insightText}>{insightBody}</Text>
-                  <InsightObservations observations={recentAdvice?.observations} />
-                  {hasRecords ? (
-                    <View style={styles.adviceChips}>
-                      {(recentAdvice?.chips ?? (selectedRange === 14 ? ["饮食", "饮水", "作息"] : ["记录", "类型", "时段"])).map((chip) => (
-                        <Text key={chip} style={styles.adviceChip}>{chip}</Text>
-                      ))}
-                    </View>
+                      <StaggeredView index={2} progress={contentProgress}>
+                        <Card style={styles.insightCard}>
+                          <View style={styles.insightIcon}>
+                            <NotebookPen color={colors.primaryDark} size={23} strokeWidth={2.5} />
+                          </View>
+                          <View style={styles.insightCopy}>
+                            <Text ellipsizeMode="tail" numberOfLines={1} style={styles.insightTitle}>{insightTitle}</Text>
+                            <Text ellipsizeMode="tail" numberOfLines={2} style={styles.insightText}>{insightBody}</Text>
+                            {hasRecords && visibleAdviceChips.length ? <AdviceTags tags={visibleAdviceChips} /> : null}
+                          </View>
+                        </Card>
+                      </StaggeredView>
+                    </Animated.View>
                   ) : null}
                 </View>
-              </Card>
+              ))}
             </Animated.View>
-          </Animated.View>
+          </View>
         </ScrollView>
       </View>
       <TrendRangeSheet
@@ -343,6 +391,94 @@ export default function TrendsScreen() {
   );
 }
 
+function StaggeredView({ children, index, progress }: { children: ReactNode; index: number; progress: Animated.Value }) {
+  return <Animated.View style={staggeredStyle(progress, index)}>{children}</Animated.View>;
+}
+
+function AnimatedMetricText({
+  adjustsFontSizeToFit,
+  minimumFontScale,
+  numberOfLines,
+  style,
+  value,
+}: {
+  adjustsFontSizeToFit?: boolean;
+  minimumFontScale?: number;
+  numberOfLines?: number;
+  style?: StyleProp<TextStyle>;
+  value: string;
+}) {
+  const metric = useMemo(() => parseMetricValue(value), [value]);
+  const [displayValue, setDisplayValue] = useState(0);
+  const displayValueRef = useRef(0);
+
+  useEffect(() => {
+    if (!metric) {
+      displayValueRef.current = 0;
+      setDisplayValue(0);
+      return;
+    }
+    const from = displayValueRef.current;
+    const to = metric.target;
+    const startedAt = Date.now();
+    let frame = 0;
+
+    const tick = () => {
+      const progress = Math.min(1, (Date.now() - startedAt) / metricDuration);
+      const easeOutProgress = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(from + (to - from) * easeOutProgress);
+      displayValueRef.current = next;
+      setDisplayValue(next);
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [metric]);
+
+  const text = metric ? `${displayValue < 0 ? "-" : metric.prefix}${Math.abs(displayValue)}${metric.suffix}` : value;
+
+  return (
+    <Text adjustsFontSizeToFit={adjustsFontSizeToFit} minimumFontScale={minimumFontScale} numberOfLines={numberOfLines} style={style}>
+      {text}
+    </Text>
+  );
+}
+
+function FloatingImage({ source, style }: { source: ImageSourcePropType; style: StyleProp<ImageStyle> }) {
+  const floatProgress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatProgress, {
+          duration: 1750,
+          easing: Easing.inOut(Easing.ease),
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(floatProgress, {
+          duration: 1750,
+          easing: Easing.inOut(Easing.ease),
+          toValue: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [floatProgress]);
+
+  const translateY = floatProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -5],
+  });
+
+  return <Animated.Image source={source} style={[style, { transform: [{ translateY }] }]} />;
+}
+
 function WeeklyReportCard({
   dryCount,
   hasRecords,
@@ -350,7 +486,6 @@ function WeeklyReportCard({
   topHabit,
   topTime,
   topType,
-  total,
 }: {
   dryCount: number;
   hasRecords: boolean;
@@ -358,7 +493,6 @@ function WeeklyReportCard({
   topHabit: string | null;
   topTime: string;
   topType: BristolType;
-  total: number;
 }) {
   return (
     <Card style={styles.weekReportCard}>
@@ -367,11 +501,10 @@ function WeeklyReportCard({
           <Text style={styles.cardTitle}>这周的状态</Text>
           <Text style={styles.overviewText}>{overviewText}</Text>
         </View>
-        <Image source={trendsMascot} style={styles.overviewMascot} />
+        <FloatingImage source={trendsMascot} style={styles.overviewMascot} />
       </View>
       {hasRecords ? (
         <View style={styles.reportDataGrid}>
-          <ReportDataItem label="本周记录" tone="active" value={`${total}次`} />
           <ReportDataItem label="常见形态" value={`${topType}型`} />
           <ReportDataItem label="本周留意" tone={dryCount > 0 ? "warning" : "neutral"} value={dryCount > 0 ? `${dryCount}次偏干` : topHabit ? shortHabitLabel(topHabit) : topTime} />
         </View>
@@ -433,30 +566,27 @@ function MonthlyReportCard({
   overviewText,
   score,
   topTime,
-  total,
 }: {
   hasRecords: boolean;
   idealShare: number;
   overviewText: string;
   score: number;
   topTime: string;
-  total: number;
 }) {
   return (
     <Card style={styles.monthReportCard}>
       <View style={styles.monthTop}>
         <View style={styles.monthScoreRing}>
-          <Text style={styles.monthScoreValue}>{hasRecords ? score : "--"}</Text>
+          <AnimatedMetricText style={styles.monthScoreValue} value={hasRecords ? String(score) : "--"} />
           <Text style={styles.monthScoreLabel}>月度分</Text>
         </View>
         <View style={styles.monthCopy}>
           <Text style={styles.cardTitle}>月度健康报告</Text>
           <Text style={styles.monthText}>{overviewText}</Text>
         </View>
-        <Image source={trendsMascot} style={styles.monthMascot} />
+        <FloatingImage source={trendsMascot} style={styles.monthMascot} />
       </View>
       <View style={styles.reportDataGrid}>
-        <ReportDataItem label="记录" value={`${total}次`} />
         <ReportDataItem label="正常占比" tone="active" value={`${idealShare}%`} />
         <ReportDataItem label="常见时段" value={topTime} />
       </View>
@@ -467,14 +597,13 @@ function MonthlyReportCard({
 function ReportDataItem({ label, tone = "neutral", value }: { label: string; tone?: "active" | "neutral" | "warning"; value: string }) {
   return (
     <View style={[styles.reportDataItem, tone === "active" && styles.reportDataItemActive, tone === "warning" && styles.reportDataItemWarning]}>
-      <Text
+      <AnimatedMetricText
         adjustsFontSizeToFit
         minimumFontScale={0.78}
         numberOfLines={1}
         style={[styles.reportDataValue, tone === "active" && styles.reportDataValueActive, tone === "warning" && styles.reportDataValueWarning]}
-      >
-        {value}
-      </Text>
+        value={value}
+      />
       <Text adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.reportDataLabel, tone === "active" && styles.reportDataLabelActive, tone === "warning" && styles.reportDataLabelWarning]}>
         {label}
       </Text>
@@ -495,6 +624,17 @@ function FrequencyView({
 }) {
   const rangeRecordIds = new Set(rangeRecords.map((record) => record.id));
   const scopedRecordsForDay = (date: Date) => recordsForDay(date).filter((record) => rangeRecordIds.has(record.id));
+  const chartProgress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    chartProgress.setValue(0);
+    Animated.timing(chartProgress, {
+      duration: 700,
+      easing: chartGrowthEasing,
+      toValue: 1,
+      useNativeDriver: false,
+    }).start();
+  }, [chartProgress, days.length, rangeRecords.length, selectedRange]);
 
   if (selectedRange === 7) {
     const counts = days.map((day) => scopedRecordsForDay(day).length);
@@ -504,20 +644,24 @@ function FrequencyView({
         <View style={styles.weekChart}>
           {days.map((day, index) => {
             const count = counts[index];
-            const active = count > 0;
-            const isToday = index === days.length - 1;
-            const fillHeight = active ? Math.max(18, Math.round((count / maxCount) * 92)) : 0;
-            return (
-              <View key={day.toISOString()} style={styles.weekBarGroup}>
-                <Text style={[styles.weekBarValue, active && styles.activeText]}>{active ? count : ""}</Text>
+              const active = count > 0;
+              const isToday = index === days.length - 1;
+              const fillHeight = active ? Math.max(18, Math.round((count / maxCount) * 92)) : 0;
+              const animatedFillHeight = chartProgress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, fillHeight],
+              });
+              return (
+              <Animated.View key={day.toISOString()} style={[styles.weekBarGroup, staggeredStyle(chartProgress, index, 0.035, 10)]}>
+                <AnimatedMetricText style={[styles.weekBarValue, active && styles.activeText]} value={active ? String(count) : ""} />
                 <View style={[styles.weekBarTrack, isToday && styles.weekBarTrackToday]}>
-                  {active ? <View style={[styles.weekBarFill, { height: fillHeight }]} /> : null}
+                  {active ? <Animated.View style={[styles.weekBarFill, { height: animatedFillHeight }]} /> : null}
                 </View>
                 <Text style={[styles.weekDate, isToday && styles.activeText]}>{formatDay(day).split("/")[1]}</Text>
                 <Text style={[styles.weekLabel, isToday && styles.activeText]}>{isToday ? "今天" : weekdays[day.getDay()].replace("周", "")}</Text>
-              </View>
-            );
-          })}
+              </Animated.View>
+              );
+            })}
         </View>
       </View>
     );
@@ -547,7 +691,7 @@ function FrequencyView({
                 const isToday = rowIndex === rows.length - 1 && columnIndex === row.length - 1;
                 const firstHabit = dayRecords.flatMap((record) => record.habits)[0];
                 return (
-                  <View key={day.toISOString()} style={styles.fourteenNode}>
+                  <Animated.View key={day.toISOString()} style={[styles.fourteenNode, staggeredStyle(chartProgress, rowIndex * columns + columnIndex, 0.022, 8)]}>
                     <View
                       style={[
                         styles.fourteenCircle,
@@ -569,7 +713,7 @@ function FrequencyView({
                     ) : (
                       <View style={styles.habitPlaceholder} />
                     )}
-                  </View>
+                  </Animated.View>
                 );
               })}
             </View>
@@ -593,26 +737,28 @@ function FrequencyView({
     };
   });
   const recordedDays = daySummaries.filter((item) => item.count > 0).length;
-  const normalShare = idealShare(rangeRecords);
   const attentionDays = daySummaries.filter((item) => item.hasAttention).length;
   const dateRange = days.length ? `${formatDay(days[0])} - ${formatDay(days[days.length - 1])}` : "";
 
   return (
     <View style={styles.rhythmPanel}>
       <View style={styles.rhythmHeader}>
-        <Text style={styles.frequencyLegendText}>近30天节律</Text>
         <Text style={styles.rhythmDateRange}>{dateRange}</Text>
       </View>
       <View style={styles.rhythmStrip}>
         {daySummaries.map((item, index) => {
           const height = item.count <= 0 ? 18 : item.count === 1 ? 34 : 48;
           const showLabel = index === 0 || index === 9 || index === 19 || item.isToday;
+          const animatedHeight = chartProgress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, height],
+          });
           return (
-            <View key={item.day.toISOString()} style={styles.rhythmDay}>
-              <View
+            <Animated.View key={item.day.toISOString()} style={[styles.rhythmDay, staggeredStyle(chartProgress, index, 0.012, 6)]}>
+              <Animated.View
                 style={[
                   styles.rhythmBar,
-                  { height },
+                  { height: animatedHeight },
                   item.count <= 0 && styles.rhythmBarEmpty,
                   item.count > 0 && item.hasIdeal && styles.rhythmBarNormal,
                   item.hasAttention && styles.rhythmBarAttention,
@@ -620,21 +766,17 @@ function FrequencyView({
                 ]}
               />
               <Text style={[styles.rhythmDayLabel, item.isToday && styles.activeText]}>{showLabel ? formatDayNumber(item.day) : ""}</Text>
-            </View>
+            </Animated.View>
           );
         })}
       </View>
       <View style={styles.rhythmStatsRow}>
         <View style={styles.rhythmStat}>
-          <Text style={styles.rhythmStatValue}>{recordedDays}天</Text>
+          <AnimatedMetricText style={styles.rhythmStatValue} value={`${recordedDays}天`} />
           <Text style={styles.rhythmStatLabel}>有记录</Text>
         </View>
         <View style={styles.rhythmStat}>
-          <Text style={styles.rhythmStatValue}>{normalShare}%</Text>
-          <Text style={styles.rhythmStatLabel}>正常占比</Text>
-        </View>
-        <View style={styles.rhythmStat}>
-          <Text style={[styles.rhythmStatValue, attentionDays > 0 && styles.rhythmStatWarn]}>{attentionDays}天</Text>
+          <AnimatedMetricText style={[styles.rhythmStatValue, attentionDays > 0 && styles.rhythmStatWarn]} value={`${attentionDays}天`} />
           <Text style={styles.rhythmStatLabel}>需留意</Text>
         </View>
       </View>
@@ -642,17 +784,13 @@ function FrequencyView({
   );
 }
 
-function InsightObservations({ observations }: { observations?: string[] }) {
-  if (!observations?.length) {
-    return null;
-  }
-
+function AdviceTags({ tags }: { tags: string[] }) {
   return (
-    <View style={styles.observationList}>
-      {observations.slice(0, 2).map((item) => (
-        <View key={item} style={styles.observationItem}>
-          <View style={styles.observationDot} />
-          <Text style={styles.observationText}>{item}</Text>
+    <View style={styles.adviceTags}>
+      {tags.map((tag, index) => (
+        <View key={`${tag}-${index}`} style={styles.adviceTagItem}>
+          <View style={styles.adviceTagDot} />
+          <Text ellipsizeMode="tail" numberOfLines={1} style={styles.adviceTagText}>{tag}</Text>
         </View>
       ))}
     </View>
@@ -769,6 +907,16 @@ const styles = StyleSheet.create({
     color: colors.surfacePure,
     fontWeight: "900",
     textAlign: "center",
+  },
+  rangeViewport: {
+    overflow: "hidden",
+    width: "100%",
+  },
+  rangeSlider: {
+    flexDirection: "row",
+  },
+  rangeView: {
+    overflow: "hidden",
   },
   rangeContent: {
     gap: spacing.lg,
@@ -983,55 +1131,40 @@ const styles = StyleSheet.create({
   },
   insightCopy: {
     flex: 1,
+    gap: 6,
   },
   insightTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "800",
+    letterSpacing: 0,
   },
   insightText: {
     color: colors.muted,
     fontSize: 13,
     lineHeight: 20,
-    marginTop: spacing.xs,
   },
-  observationList: {
-    gap: spacing.xs,
-    marginTop: spacing.xs,
+  adviceTags: {
+    gap: 4,
+    marginTop: 4,
   },
-  observationItem: {
+  adviceTagItem: {
     alignItems: "center",
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: 8,
   },
-  observationDot: {
+  adviceTagDot: {
     backgroundColor: colors.primary,
-    borderRadius: 4,
-    height: 8,
-    width: 8,
+    borderRadius: 3,
+    height: 6,
+    width: 6,
   },
-  observationText: {
+  adviceTagText: {
     color: colors.text,
     flex: 1,
-    fontSize: 13,
-    fontWeight: "700",
-    lineHeight: 19,
-  },
-  adviceChips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  adviceChip: {
-    backgroundColor: colors.surfacePure,
-    borderRadius: radii.pill,
-    color: colors.primary,
     fontSize: 12,
-    fontWeight: "800",
-    overflow: "hidden",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    fontWeight: "600",
+    lineHeight: 18,
   },
   frequencyClip: {
     marginHorizontal: -4,

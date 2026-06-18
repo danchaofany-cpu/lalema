@@ -23,7 +23,7 @@
     "mobile:submit:ios": "cd apps/mobile && npm_config_cache=../../.npm-cache npx eas-cli submit --platform ios",
     "api": "npm --workspace services/api run dev",
     "api:start": "npm --workspace services/api run start",
-    "launch:check": "npm run typecheck && npm --workspace packages/shared test && node apps/mobile/scripts/check-scrollable-pages.mjs && node apps/mobile/scripts/check-launch-readiness.mjs",
+    "launch:check": "npm run typecheck && npm --workspace packages/shared test && node apps/mobile/scripts/check-scrollable-pages.mjs && node apps/mobile/scripts/check-app-shell-slider.mjs && node apps/mobile/scripts/check-photo-camera-entry.mjs && node apps/mobile/scripts/check-swipe-delete-motion.mjs && node apps/mobile/scripts/check-trend-advice-loading.mjs && node apps/mobile/scripts/check-trend-header-copy.mjs && node apps/mobile/scripts/check-launch-readiness.mjs",
     "test": "npm --workspaces --if-present run test",
     "typecheck": "npm --workspaces --if-present run typecheck"
   },

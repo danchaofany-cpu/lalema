@@ -7,11 +7,11 @@ import {
   PanResponder,
   ScrollView,
   StyleSheet,
+  View,
   useWindowDimensions,
-  type GestureResponderEvent,
-  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type GestureResponderEvent,
   type PanResponderGestureState,
   type ScrollViewProps,
   type StyleProp,
@@ -31,11 +31,9 @@ type BottomSheetModalProps = PropsWithChildren<{
 const noop = () => {};
 const closeTransition = { duration: 260, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true };
 const openTransition = { damping: 18, mass: 0.9, stiffness: 210, useNativeDriver: true };
-const dragHandleStartHeight = 52;
-const dragHandleStartWidth = 160;
-const dragStartZone = 128;
+const dragZoneHeight = 52;
+const dragZoneWidth = 160;
 const dragActivationDistance = 6;
-const scrollTopTolerance = 1;
 
 type BottomSheetScrollContextValue = {
   setScrollY: (value: number) => void;
@@ -55,14 +53,22 @@ export function BottomSheetScrollView({ onScroll, scrollEventThrottle = 16, ...p
     onScroll?.(event);
   };
 
-  return <ScrollView {...props} onScroll={handleScroll} scrollEventThrottle={scrollEventThrottle} />;
+  return (
+    <ScrollView
+      {...props}
+      keyboardShouldPersistTaps={props.keyboardShouldPersistTaps ?? "handled"}
+      nestedScrollEnabled={props.nestedScrollEnabled ?? true}
+      onScroll={handleScroll}
+      scrollEventThrottle={scrollEventThrottle}
+    />
+  );
 }
 
 export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold = 150, intensity = 18, onClose, sheetStyle, visible }: BottomSheetModalProps) {
   const [mounted, setMounted] = useState(visible);
   const [dragging, setDragging] = useState(false);
   const canDismiss = Boolean(onClose);
-  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const { height: screenHeight } = useWindowDimensions();
   const dismissDistance = Math.max(dismissThreshold, 220);
   const progress = useRef(new Animated.Value(0)).current;
   const dragY = useRef(new Animated.Value(0)).current;
@@ -70,8 +76,6 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
   const dismissThresholdRef = useRef(dismissThreshold);
   const onCloseRef = useRef(onClose);
   const screenHeightRef = useRef(screenHeight);
-  const screenWidthRef = useRef(screenWidth);
-  const sheetHeightRef = useRef(0);
   const scrollYRef = useRef(0);
 
   const scrollContextValue = useMemo<BottomSheetScrollContextValue>(
@@ -87,7 +91,6 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
   dismissThresholdRef.current = dismissThreshold;
   onCloseRef.current = onClose;
   screenHeightRef.current = screenHeight;
-  screenWidthRef.current = screenWidth;
 
   const snapBack = () => {
     setDragging(false);
@@ -147,42 +150,16 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
     snapBack();
   };
 
-  const getTouchYInSheet = (event: GestureResponderEvent) => {
-    const sheetHeight = sheetHeightRef.current;
-    if (sheetHeight <= 0) {
-      return event.nativeEvent.locationY;
-    }
-
-    const sheetTop = Math.max(0, screenHeightRef.current - sheetHeight);
-    return event.nativeEvent.pageY - sheetTop;
-  };
-
-  const shouldStartFromHandle = (event: GestureResponderEvent) => {
-    const touchYInSheet = getTouchYInSheet(event);
-    const touchDistanceFromCenter = Math.abs(event.nativeEvent.pageX - screenWidthRef.current / 2);
-
-    return canDismissRef.current && touchYInSheet >= 0 && touchYInSheet <= dragHandleStartHeight && touchDistanceFromCenter <= dragHandleStartWidth / 2;
-  };
-
-  const shouldStartSheetDrag = (event: GestureResponderEvent, gesture: PanResponderGestureState) => {
+  const shouldStartSheetDrag = (_event: unknown, gesture: PanResponderGestureState) => {
     const isVerticalDrag = Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.2;
-    const touchYInSheet = getTouchYInSheet(event);
-    const startedNearTop = touchYInSheet >= 0 && touchYInSheet <= dragStartZone;
-    const contentIsAtTop = scrollYRef.current <= scrollTopTolerance;
 
-    return canDismissRef.current && (startedNearTop || contentIsAtTop) && gesture.dy > dragActivationDistance && isVerticalDrag;
-  };
-
-  const handleSheetLayout = (event: LayoutChangeEvent) => {
-    sheetHeightRef.current = event.nativeEvent.layout.height;
+    return canDismissRef.current && gesture.dy > dragActivationDistance && isVerticalDrag;
   };
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: shouldStartFromHandle,
-      onStartShouldSetPanResponderCapture: shouldStartFromHandle,
+      onStartShouldSetPanResponder: () => canDismissRef.current,
       onMoveShouldSetPanResponder: shouldStartSheetDrag,
-      onMoveShouldSetPanResponderCapture: shouldStartSheetDrag,
       onPanResponderGrant: () => {
         setDragging(true);
         progress.stopAnimation();
@@ -246,10 +223,9 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
         <ModalBackdrop dimOpacity={dimOpacity} intensity={intensity} onPress={onClose} />
       </Animated.View>
       <Animated.View
-        {...(canDismiss ? panResponder.panHandlers : {})}
-        onLayout={handleSheetLayout}
         style={[styles.sheet, sheetStyle, dragging && styles.draggingSheet, { opacity: progress, transform: [{ translateY }, { scale }] }]}
       >
+        {canDismiss ? <View {...panResponder.panHandlers} style={styles.dragZone} /> : null}
         <BottomSheetScrollContext.Provider value={scrollContextValue}>{children}</BottomSheetScrollContext.Provider>
       </Animated.View>
     </Modal>
@@ -265,6 +241,15 @@ const styles = StyleSheet.create({
     left: 0,
     position: "absolute",
     right: 0,
+  },
+  dragZone: {
+    height: dragZoneHeight,
+    left: "50%",
+    marginLeft: -dragZoneWidth / 2,
+    position: "absolute",
+    top: 0,
+    width: dragZoneWidth,
+    zIndex: 20,
   },
   draggingSheet: {
     shadowOpacity: 0.18,

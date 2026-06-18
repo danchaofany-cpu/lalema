@@ -3,11 +3,21 @@ import { buildTrendWindow, type DailyCopyResponse, type RecentAdviceRequest, typ
 import { OpenAiCompatibleClient, readLlmApiKey, readLlmBaseUrl } from "./openAiCompatibleClient";
 
 type RawDailyCopy = Partial<DailyCopyResponse>;
-type RawRecentAdvice = Partial<Pick<RecentAdviceResponse, "advice" | "chips" | "observations" | "title" | "todayHint">>;
+type RawRecentAdvice = Partial<Pick<RecentAdviceResponse, "action_tags" | "summary" | "title">>;
 
 const validWindowDays = new Set<TrendWindowDays>([7, 14, 30]);
 const disclaimer = "轻量观察，不做诊断；如果持续不舒服，请结合自身情况及时关注。";
 const maxRecentAdviceCacheEntries = 80;
+const recentAdviceLimits = {
+  actionTagMax: 15,
+  actionTagMin: 8,
+  actionTags: 2,
+  summaryMax: 35,
+  summaryMin: 20,
+  titleMax: 10,
+  titleMin: 6,
+  todayHint: 24,
+};
 
 @Injectable()
 export class AiService {
@@ -50,13 +60,19 @@ export class AiService {
         {
           role: "system",
           content:
-            "你是排便记录 App 的趋势文案助手。只根据结构化记录做轻量观察，不诊断疾病，不制造焦虑。必须只返回 JSON。",
+            "你是一位现代营养学的健康陪伴助手，名为“便便精灵”。语言松弛、自然、带有温度，拒绝冰冷医疗术语和爹味说教。只根据结构化记录做轻量观察，不诊断疾病，不制造焦虑。必须且只能输出一个合法 JSON 对象，不要包含 markdown 或其他多余文字。",
         },
         {
           role: "user",
           content: JSON.stringify({
+            fieldLimits: recentAdviceLimits,
+            outputSchema: {
+              action_tags: "string[]",
+              summary: "string",
+              title: "string",
+            },
             task:
-              "请基于最近记录生成中文趋势洞察。JSON 字段：title、advice、todayHint、observations、chips。title 12字以内，advice 80字以内，todayHint 28字以内，observations 2条且每条24字以内，chips最多4个。语气温和，不要诊断。",
+              "请基于近期数据生成趋势页底部建议卡片文案。必须且只能返回 JSON 字段：title、summary、action_tags。title 必须 6-10 个中文字符；summary 必须 20-35 个中文字符，像贴心朋友的温和总结或安抚；action_tags 必须正好 2 条，每条 8-15 个中文字符，是极简行动建议或状态亮点。不要使用疾病诊断、治疗建议、恐吓、训诫语气。",
             windowDays,
             metrics,
             records,
@@ -70,11 +86,13 @@ export class AiService {
         model,
         windowDays,
         sourceRecordCount: records.length,
-        title: normalizeText(raw.title, fallback.title, 16),
-        advice: normalizeText(raw.advice, fallback.advice, 120),
-        todayHint: normalizeText(raw.todayHint, fallback.todayHint, 36),
-        observations: normalizeObservations(raw.observations, fallback.observations),
-        chips: normalizeChips(raw.chips),
+        title: normalizeBoundedText(raw.title, fallback.title, recentAdviceLimits.titleMin, recentAdviceLimits.titleMax),
+        summary: normalizeBoundedText(raw.summary, fallback.summary, recentAdviceLimits.summaryMin, recentAdviceLimits.summaryMax),
+        action_tags: normalizeActionTags(raw.action_tags, fallback.action_tags),
+        advice: normalizeBoundedText(raw.summary, fallback.summary, recentAdviceLimits.summaryMin, recentAdviceLimits.summaryMax),
+        todayHint: fallback.todayHint,
+        observations: normalizeActionTags(raw.action_tags, fallback.action_tags),
+        chips: normalizeActionTags(raw.action_tags, fallback.action_tags),
         disclaimer,
       };
       this.cacheRecentAdvice(cacheKey, response);
@@ -235,16 +253,19 @@ const mergeDailyCopy = (dateKey: string, raw: RawDailyCopy, model: string): Dail
 const createFallbackAdvice = (records: RecentAdviceRequest["records"], windowDays: TrendWindowDays): RecentAdviceResponse => {
   const metrics = createAdviceMetrics(records, windowDays);
 
-  const advice =
+  const summary =
     records.length < 5
-      ? "记录还不多，先继续顺手记录几天。等数据多一点后，类型、颜色和时间变化会更容易看出来。"
-      : `${metrics.summary} 可以重点留意饮水、作息和饮食变化是否经常一起出现。`;
+      ? "身体信号还在积累，先轻轻记录几天就好呀。"
+      : "身体状态有迹可循，这两天先把饮水和纤维照顾好。";
+  const actionTags = records.length < 5
+    ? ["顺手记录身体信号", "先别急着判断趋势"]
+    : ["多摄入高纤维果蔬", "保持规律作息节奏"];
 
   const todayHint = metrics.todayCount > 0
-    ? `今天已记录 ${metrics.todayCount} 次，趋势会同步更新。`
+    ? `今天记录${metrics.todayCount}次，趋势已更新。`
     : records.length < 5
-      ? "今天还没记录，先留下一条简单记录。"
-      : "今天还没记录，记录后会更新趋势。";
+      ? "今天还没记，顺手留一条。"
+      : "今天记录后，趋势会更准。";
 
   return {
     generatedAt: new Date().toISOString(),
@@ -252,11 +273,13 @@ const createFallbackAdvice = (records: RecentAdviceRequest["records"], windowDay
     model: "recent-advice-v1",
     windowDays,
     sourceRecordCount: records.length,
-    title: records.length < 5 ? "先继续记录" : "最近观察",
-    advice,
+    title: records.length < 5 ? "记录还在积累" : "近期状态平稳",
+    summary,
+    action_tags: actionTags,
+    advice: summary,
     todayHint,
-    observations: createFallbackObservations(metrics, windowDays),
-    chips: records.length < 5 ? ["继续记录", "不用焦虑"] : ["饮水", "作息", "饮食"],
+    observations: actionTags,
+    chips: actionTags,
     disclaimer,
   };
 };
@@ -314,14 +337,15 @@ const createAdviceMetrics = (records: RecentAdviceRequest["records"], windowDays
   };
 };
 
-const createFallbackObservations = (metrics: ReturnType<typeof createAdviceMetrics>, windowDays: TrendWindowDays) => {
-  if (metrics.total === 0) {
-    return [`近${windowDays}天还没有记录`, "先完成一次记录再看趋势"];
+const normalizeBoundedText = (value: unknown, fallback: string, minLength: number, maxLength: number) => {
+  if (typeof value !== "string") {
+    return fallback;
   }
-  if (metrics.total < 5) {
-    return [`近${windowDays}天已有 ${metrics.total} 次记录`, "样本还少，继续记录更有参考"];
+  const text = value.trim();
+  if (text.length < minLength) {
+    return fallback;
   }
-  return [metrics.summary.replace(/。$/, ""), `常见类型是 Bristol ${metrics.topType} 型`];
+  return text.slice(0, maxLength);
 };
 
 const normalizeText = (value: unknown, fallback: string, maxLength: number) => {
@@ -331,24 +355,17 @@ const normalizeText = (value: unknown, fallback: string, maxLength: number) => {
   return value.trim().slice(0, maxLength);
 };
 
-const normalizeChips = (value: unknown) => {
-  if (!Array.isArray(value)) {
-    return ["饮水", "作息"];
-  }
-  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim().slice(0, 8)).slice(0, 4);
-};
-
-const normalizeObservations = (value: unknown, fallback: string[]) => {
+const normalizeActionTags = (value: unknown, fallback: string[]) => {
   if (!Array.isArray(value)) {
     return fallback;
   }
-
-  const observations = value
-    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-    .map((item) => item.trim().slice(0, 28))
-    .slice(0, 2);
-
-  return observations.length ? observations : fallback;
+  const tags = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length >= recentAdviceLimits.actionTagMin)
+    .map((item) => item.slice(0, recentAdviceLimits.actionTagMax))
+    .slice(0, recentAdviceLimits.actionTags);
+  return tags.length === recentAdviceLimits.actionTags ? tags : fallback;
 };
 
 const hash = (value: string) => {

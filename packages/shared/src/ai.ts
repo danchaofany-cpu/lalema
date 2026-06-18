@@ -41,6 +41,8 @@ export type RecentAdviceResponse = {
   windowDays: TrendWindowDays;
   sourceRecordCount: number;
   title: string;
+  summary: string;
+  action_tags: string[];
   advice: string;
   todayHint: string;
   observations: string[];
