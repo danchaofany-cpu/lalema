@@ -95,8 +95,9 @@ npm run api
 检查更新和反馈支持由后端提供：
 
 ```bash
-APP_LATEST_VERSION=0.1.0 \
-APP_UPDATE_NOTES="优化拍照识别|修复反馈提交" \
+APP_LATEST_VERSION=0.1.7 \
+APP_DOWNLOAD_URL="https://expo.dev/artifacts/eas/4pm7DTXSmP9nJVks7fYM7X.apk" \
+APP_UPDATE_NOTES="修复启动图先小后大的跳变|统一原生和应用启动遮罩" \
 FEEDBACK_FILE=runtime/feedback.json \
 npm run api
 ```

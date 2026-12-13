@@ -1,9 +1,9 @@
 import type { PropsWithChildren } from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors, radii, spacing } from "../theme";
 
 type CardProps = PropsWithChildren<{
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }>;
 
 export const Card = ({ children, style }: CardProps) => {
@@ -61,15 +61,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   headerTitle: {
-    color: colors.primary,
-    fontSize: 34,
-    fontWeight: "900",
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: "800",
     letterSpacing: 0,
   },
   headerSubtitle: {
     color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 13,
+    lineHeight: 19,
   },
   sectionHeader: {
     alignItems: "center",
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "800",
   },
   sectionAction: {

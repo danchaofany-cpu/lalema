@@ -23,7 +23,7 @@ npm run mobile:build:android:preview
 
 当前 Android preview 包：
 
-https://expo.dev/accounts/danchaofan/projects/lalema/builds/81f3b556-3756-432d-a7b5-d2290d35b8ae
+https://expo.dev/accounts/danchaofan/projects/lalema/builds/1b8deb37-f453-4ebc-b97d-94534b4ac947
 
 iOS preview 包：
 

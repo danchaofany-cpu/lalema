@@ -285,12 +285,18 @@ function BristolOption({ onSelect, selected, type }: { onSelect: () => void; sel
   };
 
   const pressOut = () => {
-    onSelect();
+    Animated.spring(scale, {
+      damping: selected ? 8 : 12,
+      mass: 0.75,
+      stiffness: 180,
+      toValue: selected ? 1.02 : 1,
+      useNativeDriver: true,
+    }).start();
   };
 
   return (
     <Animated.View style={[styles.bristolOptionWrap, { transform: [{ scale }] }]}>
-      <Pressable onPressIn={pressIn} onPressOut={pressOut} style={[styles.bristolItem, selected && { borderColor: meta.color }]}>
+      <Pressable onPress={onSelect} onPressIn={pressIn} onPressOut={pressOut} style={[styles.bristolItem, selected && { borderColor: meta.color }]}>
         <StoolShape color={meta.color} type={type} selected={selected} />
         <Text style={[styles.bristolText, selected && { color: meta.color }]}>{type} {meta.label}</Text>
       </Pressable>

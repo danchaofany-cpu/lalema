@@ -1,0 +1,22 @@
+{
+  "name": "@lalema/promo-remotion",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync-audio": "node scripts/sync-audio-assets.mjs",
+    "dev": "npm run sync-audio && remotion studio src/index.ts --port 3030",
+    "preview": "npm run dev",
+    "render": "npm run sync-audio && node scripts/render.mjs",
+    "typecheck": "npm run sync-audio && tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.469",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.469"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.10",
+    "typescript": "5.8.3"
+  }
+}

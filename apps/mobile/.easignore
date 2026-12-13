@@ -1,1 +1,8 @@
-builds/
+dist
+build
+*.apk
+*.aab
+*.ipa
+../../builds
+../../设计图
+../../*.mp4

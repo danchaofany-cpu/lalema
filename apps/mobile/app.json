@@ -4,7 +4,7 @@
     "owner": "danchaofan",
     "slug": "lalema",
     "scheme": "lalema",
-    "version": "0.1.0",
+    "version": "0.1.7",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -16,10 +16,16 @@
     "assetBundlePatterns": [
       "**/*"
     ],
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c83f5815-a1da-49e1-9b17-1912f337ec4c"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.lalema.app",
-      "buildNumber": "1",
+      "buildNumber": "8",
       "infoPlist": {
         "NSCameraUsageDescription": "拉了吗使用相机拍照辅助填写记录，保存前你可以修改结果。",
         "NSPhotoLibraryUsageDescription": "拉了吗访问相册用于选择照片辅助填写记录，不会自动保存原图。",
@@ -28,7 +34,7 @@
     },
     "android": {
       "package": "com.lalema.app",
-      "versionCode": 1,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#F7F3EC"
@@ -36,7 +42,8 @@
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
-        "READ_EXTERNAL_STORAGE"
+        "READ_EXTERNAL_STORAGE",
+        "REQUEST_INSTALL_PACKAGES"
       ]
     },
     "web": {
@@ -45,10 +52,11 @@
     "plugins": [
       "expo-router",
       [
-        "expo-camera",
+        "expo-splash-screen",
         {
-          "cameraPermission": "拉了吗使用相机拍照辅助填写记录，保存前你可以修改结果。",
-          "recordAudioAndroid": false
+          "backgroundColor": "#F7F3EC",
+          "image": "./assets/adaptive-icon.png",
+          "resizeMode": "contain"
         }
       ]
     ],

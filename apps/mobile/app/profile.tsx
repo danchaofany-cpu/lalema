@@ -3,15 +3,18 @@ import { Camera, ChevronLeft, ChevronRight, Dices, Download, LockKeyhole, Messag
 import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import * as Updates from "expo-updates";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type ImageSourcePropType } from "react-native";
 import { fetchAppVersion } from "../src/api/appClient";
+import { MainTabBar } from "../src/components/MainTabBar";
+import { appDisplayVersion, compactAppDisplayVersion, nativeAppVersion } from "../src/config/appVersion";
 import { getUserProfile, saveUserProfile, type BuiltinAvatarId, type UserProfile } from "../src/data/userProfileRepository";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
+import { downloadAndOpenApkInstaller } from "../src/utils/apkInstaller";
 
-const appVersion = "0.1.0";
 const avatarCropSize = 292;
 const maxAvatarScale = 4;
 
@@ -48,6 +51,13 @@ const builtinAvatars: Array<{ id: BuiltinAvatarId; label: string; source: ImageS
 const getBuiltinAvatarSource = (id: BuiltinAvatarId | null) => builtinAvatars.find((avatar) => avatar.id === (id ?? "blue"))?.source ?? builtinAvatars[0].source;
 
 const getProfileAvatarSource = (profile: UserProfile): ImageSourcePropType => (profile.avatarUri ? { uri: profile.avatarUri } : getBuiltinAvatarSource(profile.builtinAvatarId));
+
+const formatDownloadSize = (bytes: number) => {
+  if (bytes <= 0) {
+    return "0 MB";
+  }
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+};
 
 const persistAvatarToAppStorage = async (sourceUri: string) => {
   if (Platform.OS === "web") {
@@ -101,8 +111,22 @@ export default function ProfileScreen() {
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(defaultProfile);
   const [profileDialogVisible, setProfileDialogVisible] = useState(false);
+  const [apkDownloadVisible, setApkDownloadVisible] = useState(false);
+  const [apkDownloadProgress, setApkDownloadProgress] = useState<number | null>(0);
+  const [apkDownloadBytesWritten, setApkDownloadBytesWritten] = useState(0);
+  const [apkDownloadBytesExpected, setApkDownloadBytesExpected] = useState(0);
+  const [apkDownloadStatus, setApkDownloadStatus] = useState("");
   const [toast, setToast] = useState("");
   const toastAnim = useRef(new Animated.Value(0)).current;
+  const apkDownloadPercent = apkDownloadProgress === null ? 0 : Math.round(apkDownloadProgress * 100);
+  const apkDownloadFillPercent = apkDownloadProgress === null ? (apkDownloadBytesWritten > 0 ? 10 : 0) : apkDownloadPercent;
+  const apkDownloadFillWidth = `${Math.min(100, Math.max(0, apkDownloadFillPercent))}%` as `${number}%`;
+  const apkDownloadSizeText =
+    apkDownloadBytesExpected > 0
+      ? `${formatDownloadSize(apkDownloadBytesWritten)} / ${formatDownloadSize(apkDownloadBytesExpected)}`
+      : apkDownloadBytesWritten > 0
+        ? `已下载 ${formatDownloadSize(apkDownloadBytesWritten)}`
+        : "正在连接下载服务器";
 
   useEffect(() => {
     let active = true;
@@ -143,6 +167,55 @@ export default function ProfileScreen() {
     showToast("数据已清空");
   };
 
+  const checkOtaUpdate = async () => {
+    if (Platform.OS === "web" || !Updates.isEnabled) {
+      return false;
+    }
+
+    showToast("正在检查在线更新...");
+    const update = await Updates.checkForUpdateAsync();
+    if (!update.isAvailable) {
+      return false;
+    }
+
+    showToast("正在下载在线更新...");
+    await Updates.fetchUpdateAsync();
+    showToast("更新完成，正在重启...");
+    await Updates.reloadAsync();
+    return true;
+  };
+
+  const openApkUpdate = async (downloadUrl: string, latestVersion: string) => {
+    if (Platform.OS === "android") {
+      setApkDownloadVisible(true);
+      setApkDownloadProgress(0);
+      setApkDownloadBytesWritten(0);
+      setApkDownloadBytesExpected(0);
+      setApkDownloadStatus(`正在下载 v${latestVersion} 安装包`);
+      try {
+        await downloadAndOpenApkInstaller(downloadUrl, latestVersion, ({ bytesExpected, bytesWritten, progress }) => {
+          setApkDownloadBytesWritten(bytesWritten);
+          setApkDownloadBytesExpected(bytesExpected);
+          setApkDownloadProgress(progress);
+          if (progress !== null && progress >= 1) {
+            setApkDownloadStatus("下载完成，正在打开安装页");
+          }
+        });
+        setApkDownloadProgress(1);
+        setApkDownloadStatus("下载完成，正在打开安装页");
+        setTimeout(() => setApkDownloadVisible(false), 600);
+        showToast("请在系统安装页确认更新");
+      } catch (error) {
+        setApkDownloadVisible(false);
+        throw error;
+      }
+      return;
+    }
+
+    showToast(`正在打开 ${latestVersion} 下载链接`);
+    await Linking.openURL(downloadUrl);
+  };
+
   const updateProfile = async (nextProfile: UserProfile) => {
     try {
       const savedProfile = await saveUserProfile(nextProfile);
@@ -162,21 +235,30 @@ export default function ProfileScreen() {
     }
     setIsCheckingUpdate(true);
     try {
-      const result = await fetchAppVersion(appVersion);
+      const otaUpdated = await checkOtaUpdate();
+      if (otaUpdated) {
+        return;
+      }
+
+      const result = await fetchAppVersion(nativeAppVersion);
       const shouldUpdate = result.forceUpdate || result.updateAvailable;
       if (shouldUpdate && result.downloadUrl) {
-        showToast(`${result.title}：正在打开 ${result.latestVersion}`);
         try {
-          await Linking.openURL(result.downloadUrl);
+          await openApkUpdate(result.downloadUrl, result.latestVersion);
         } catch {
-          showToast("更新链接打不开，请稍后再试");
+          showToast("内部下载失败，正在打开下载链接");
+          try {
+            await Linking.openURL(result.downloadUrl);
+          } catch {
+            showToast("更新链接打不开，请稍后再试");
+          }
         }
       } else if (result.forceUpdate) {
         showToast(`${result.title}：请更新到 ${result.latestVersion}`);
       } else if (result.updateAvailable) {
         showToast(`发现新版本 ${result.latestVersion}，暂时没有下载链接`);
       } else {
-        showToast(`当前已是最新的 v${result.currentVersion} 版本`);
+        showToast(`当前已是最新的 v${appDisplayVersion} 版本`);
       }
     } catch {
       showToast("暂时无法检查更新，请稍后再试");
@@ -219,15 +301,36 @@ export default function ProfileScreen() {
 
         <SectionTitle title="其他" />
         <View style={styles.settingsGroup}>
-          <SettingItem icon={<RefreshCw color={colors.text} size={20} />} title="检查更新" rightText={isCheckingUpdate ? "检查中" : `v${appVersion}`} onPress={checkUpdate} />
+          <SettingItem icon={<RefreshCw color={colors.text} size={20} />} title="检查更新" rightText={isCheckingUpdate ? "检查中" : compactAppDisplayVersion} onPress={checkUpdate} />
           <SettingItem icon={<MessageCircle color={colors.text} size={20} />} title="反馈与支持" onPress={() => openRoute("/support")} />
           <SettingItem danger icon={<Trash2 color={colors.danger} size={20} />} title="清空本地数据" onPress={() => setDialogVisible(true)} last />
         </View>
       </ScrollView>
+      <MainTabBar activePath="/profile" />
 
       <Animated.View pointerEvents="none" style={[styles.toast, { opacity: toastAnim, transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] }) }] }]}>
         <Text style={styles.toastText}>{toast}</Text>
       </Animated.View>
+
+      <Modal animationType="fade" transparent visible={apkDownloadVisible}>
+        <View style={styles.downloadOverlay}>
+          <View style={styles.downloadBox}>
+            <View style={styles.downloadIcon}>
+              <Download color={colors.primaryDark} size={20} strokeWidth={2.4} />
+            </View>
+            <Text style={styles.downloadTitle}>正在下载更新</Text>
+            <Text style={styles.downloadStatus}>{apkDownloadStatus}</Text>
+            <View style={styles.downloadTrack}>
+              <View style={[styles.downloadFill, { width: apkDownloadFillWidth }]} />
+            </View>
+            <View style={styles.downloadMetaRow}>
+              <Text style={styles.downloadMeta}>{apkDownloadSizeText}</Text>
+              <Text style={styles.downloadPercent}>{apkDownloadProgress === null ? "下载中" : `${apkDownloadPercent}%`}</Text>
+            </View>
+            <Text style={styles.downloadHint}>完成后会自动打开系统安装页</Text>
+          </View>
+        </View>
+      </Modal>
 
       <Modal animationType="fade" transparent visible={dialogVisible}>
         <View style={styles.dialogOverlay}>
@@ -837,6 +940,80 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.4)",
     flex: 1,
     justifyContent: "center",
+  },
+  downloadOverlay: {
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.46)",
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  downloadBox: {
+    alignItems: "stretch",
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    padding: spacing.xl,
+    width: "100%",
+    maxWidth: 340,
+  },
+  downloadIcon: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: 20,
+    height: 40,
+    justifyContent: "center",
+    marginBottom: spacing.md,
+    width: 40,
+  },
+  downloadTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  downloadStatus: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: spacing.xs,
+    textAlign: "center",
+  },
+  downloadTrack: {
+    backgroundColor: colors.background,
+    borderRadius: 999,
+    height: 10,
+    marginTop: spacing.lg,
+    overflow: "hidden",
+  },
+  downloadFill: {
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    height: "100%",
+  },
+  downloadMetaRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: spacing.sm,
+  },
+  downloadMeta: {
+    color: colors.muted,
+    flex: 1,
+    fontSize: 12,
+  },
+  downloadPercent: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "800",
+    marginLeft: spacing.md,
+  },
+  downloadHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.lg,
+    textAlign: "center",
   },
   dialogBox: {
     backgroundColor: colors.surface,

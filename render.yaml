@@ -15,3 +15,11 @@ services:
         value: mock
       - key: CORS_ORIGINS
         value: "*"
+      - key: APP_LATEST_VERSION
+        value: "0.1.7"
+      - key: APP_UPDATE_TITLE
+        value: "发现新版本"
+      - key: APP_UPDATE_NOTES
+        value: "修复启动图先小后大的跳变|统一原生和应用启动遮罩"
+      - key: APP_DOWNLOAD_URL
+        value: "https://expo.dev/artifacts/eas/4pm7DTXSmP9nJVks7fYM7X.apk"

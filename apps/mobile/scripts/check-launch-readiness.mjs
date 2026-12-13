@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = process.cwd();
@@ -11,6 +11,14 @@ const requireIncludes = (path, snippets) => {
   for (const snippet of snippets) {
     if (!source.includes(snippet)) {
       failures.push(`${path} missing: ${snippet}`);
+    }
+  }
+};
+const requireNotIncludes = (path, snippets) => {
+  const source = read(path);
+  for (const snippet of snippets) {
+    if (source.includes(snippet)) {
+      failures.push(`${path} should not include: ${snippet}`);
     }
   }
 };
@@ -49,6 +57,12 @@ if (!expo.splash?.image || expo.splash.backgroundColor !== "#F7F3EC") {
   failures.push("apps/mobile/app.json splash image and warm background must be configured");
 }
 
+const splashPlugin = (expo.plugins ?? []).find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen");
+const splashPluginOptions = Array.isArray(splashPlugin) ? (splashPlugin[1] ?? {}) : {};
+if (!splashPlugin || splashPluginOptions.image !== "./assets/adaptive-icon.png" || splashPluginOptions.backgroundColor !== "#F7F3EC" || splashPluginOptions.resizeMode !== "contain") {
+  failures.push("apps/mobile/app.json must configure expo-splash-screen with the adaptive icon, warm background, and contain resize mode");
+}
+
 if (!expo.ios?.buildNumber) {
   failures.push("apps/mobile/app.json ios.buildNumber is required for release builds");
 }
@@ -75,6 +89,22 @@ for (const file of [
   "docs/internal-test-plan.md",
 ]) {
   requireFile(file);
+}
+
+const splashPath = resolve(root, "apps/mobile/assets/splash.png");
+const splashImage = readFileSync(splashPath);
+const splashIsPng = splashImage[0] === 0x89 && splashImage[1] === 0x50 && splashImage[2] === 0x4e && splashImage[3] === 0x47;
+if (!splashIsPng) {
+  failures.push("apps/mobile/assets/splash.png must be a PNG image");
+} else {
+  const splashWidth = splashImage.readUInt32BE(16);
+  const splashHeight = splashImage.readUInt32BE(20);
+  if (splashWidth < 1080 || splashHeight < 2400) {
+    failures.push(`apps/mobile/assets/splash.png is too small for modern phone splash screens: ${splashWidth}x${splashHeight}`);
+  }
+}
+if (statSync(splashPath).size > 900 * 1024) {
+  failures.push("apps/mobile/assets/splash.png should stay under 900KB to avoid slowing native startup");
 }
 
 for (const script of [
@@ -133,11 +163,18 @@ for (const permission of ["CAMERA", "READ_MEDIA_IMAGES"]) {
 }
 
 requireIncludes("apps/mobile/app/_layout.tsx", [
-  'title: "今日"',
-  'title: "趋势"',
-  'title: "我的"',
-  "mainViewport",
-  "mainSlider",
+  'import * as SplashScreen from "expo-splash-screen";',
+  "SplashScreen.preventAutoHideAsync",
+  "SplashScreen.hideAsync",
+  "LaunchScreen",
+  'require("../assets/adaptive-icon.png")',
+  "launchIcon",
+  "轻松记录身体信号",
+  "stackRoutes",
+  'animation: "none"',
+  '"index"',
+  '"trends"',
+  '"profile"',
   '"export"',
   '"privacy"',
   '"ai-info"',
@@ -156,6 +193,16 @@ requireIncludes("apps/mobile/app/record.tsx", [
 ]);
 
 requireIncludes("apps/mobile/app/profile.tsx", [
+  'import * as Updates from "expo-updates";',
+  "checkForUpdateAsync",
+  "fetchUpdateAsync",
+  "reloadAsync",
+  "checkOtaUpdate",
+  "正在下载在线更新",
+  "apkDownloadProgress",
+  "apkDownloadVisible",
+  "downloadFill",
+  "downloadPercent",
   "confirmClearAllRecords",
   "downloadUrl",
   "Linking.openURL",
@@ -165,37 +212,72 @@ requireIncludes("apps/mobile/app/profile.tsx", [
   'openRoute("/support")',
 ]);
 
+requireIncludes("apps/mobile/src/utils/apkInstaller.ts", [
+  "createDownloadResumable",
+  "totalBytesWritten",
+  "totalBytesExpectedToWrite",
+  "onProgress",
+]);
+
 requireIncludes("apps/mobile/app/export.tsx", [
   "导出 JSON",
   "导出 CSV",
   "buildRecordsExportPayload",
   "buildRecordsCsv",
-  "useAndroidBackHref(backHref)",
-  "returnToMainHref(backHref)",
+  "SecondaryPage",
+  "backHref={backHref}",
 ]);
 
 requireIncludes("apps/mobile/app/support.tsx", [
   "发送反馈",
   "submitFeedback",
-  "useAndroidBackHref(backHref)",
-  "returnToMainHref(backHref)",
+  "SecondaryPage",
+  "backHref={backHref}",
 ]);
 
 requireIncludes("apps/mobile/src/hooks/useAndroidBackHref.ts", [
   'Platform.OS !== "android"',
   '"hardwareBackPress"',
-  "returnToMainHref(href)",
-  "window.location.assign(href)",
-  'router.replace("/" as Href)',
-  "consumePendingMainHref",
+  "useAndroidBackAction",
+  "router.replace(href)",
   "return true",
 ]);
 
-requireIncludes("apps/mobile/app/_layout.tsx", [
+requireIncludes("apps/mobile/src/components/SecondaryPage.tsx", [
+  "useCallback",
+  "useAndroidBackAction(goBack)",
+  "onBack",
+  "returnToMainHref(backHref)",
+]);
+
+requireNotIncludes("apps/mobile/src/hooks/useAndroidBackHref.ts", [
+  "router.dismissTo",
+  "requestAnimationFrame",
+  "window.location.assign",
+  "pendingMainHref",
+]);
+
+requireNotIncludes("apps/mobile/app/_layout.tsx", [
+  "AppShell",
+  "isMainPath(pathname)",
+  "mainSlider",
   "peekPendingMainHref",
   "consumePendingMainHref",
   "router.replace(pendingHref)",
 ]);
+
+requireIncludes("apps/mobile/src/components/MainTabBar.tsx", [
+  "router.replace(route.path as Href)",
+  "route.path !== activePath",
+  "activePath",
+  "tabShell",
+]);
+
+requireIncludes("apps/mobile/app/index.tsx", ['<MainTabBar activePath="/" />']);
+requireIncludes("apps/mobile/app/profile.tsx", ['<MainTabBar activePath="/profile" />']);
+requireIncludes("apps/mobile/app/trends.tsx", ['<MainTabBar activePath="/trends" />']);
+
+requireIncludes("apps/mobile/app/about.tsx", ['backHref="/knowledge"']);
 
 requireIncludes("packages/shared/src/recordsExport.ts", [
   "buildRecordsExportPayload",

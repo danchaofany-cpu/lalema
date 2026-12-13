@@ -5,6 +5,7 @@ import {
   Easing,
   Modal,
   PanResponder,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -29,8 +30,9 @@ type BottomSheetModalProps = PropsWithChildren<{
 }>;
 
 const noop = () => {};
-const closeTransition = { duration: 260, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: true };
-const openTransition = { damping: 18, mass: 0.9, stiffness: 210, useNativeDriver: true };
+const useModalNativeDriver = Platform.OS !== "web";
+const closeTransition = { duration: 260, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: useModalNativeDriver };
+const openTransition = { damping: 18, mass: 0.9, stiffness: 210, useNativeDriver: useModalNativeDriver };
 const dragZoneHeight = 52;
 const dragZoneWidth = 160;
 const dragActivationDistance = 6;
@@ -99,13 +101,22 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
       mass: 0.85,
       stiffness: 220,
       toValue: 0,
-      useNativeDriver: true,
+      useNativeDriver: useModalNativeDriver,
     }).start();
   };
 
   const closeFromGesture = () => {
     if (!canDismissRef.current) {
       snapBack();
+      return;
+    }
+
+    if (Platform.OS === "web") {
+      setDragging(false);
+      progress.setValue(0);
+      dragY.setValue(0);
+      setMounted(false);
+      onCloseRef.current?.();
       return;
     }
 
@@ -179,6 +190,10 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
       dragY.setValue(0);
       scrollYRef.current = 0;
       setDragging(false);
+      if (Platform.OS === "web") {
+        progress.setValue(1);
+        return;
+      }
       Animated.spring(progress, {
         ...openTransition,
         toValue: 1,
@@ -187,6 +202,13 @@ export function BottomSheetModal({ children, dimOpacity = 0.22, dismissThreshold
     }
 
     if (!mounted) {
+      return;
+    }
+
+    if (Platform.OS === "web") {
+      progress.setValue(0);
+      dragY.setValue(0);
+      setMounted(false);
       return;
     }
 

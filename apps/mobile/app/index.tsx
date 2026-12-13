@@ -8,7 +8,7 @@ import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { analyzeUploadedPhoto } from "../src/api/visionClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
 import { HistorySheet } from "../src/components/HistorySheet";
-import { MagicCameraOverlay, type MagicCameraOutcome } from "../src/components/MagicCameraOverlay";
+import { MainTabBar } from "../src/components/MainTabBar";
 import { RecordSheet } from "../src/components/RecordSheet";
 import { TimerCard } from "../src/components/TimerCard";
 import { Card } from "../src/components/ui";
@@ -24,6 +24,10 @@ const swipeOpenThreshold = 28;
 const formatDate = (date = new Date()) => `${date.getMonth() + 1}月${date.getDate()}日`;
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+type PhotoPickerOutcome =
+  | { status: "captured"; uri: string }
+  | { status: "cancelled" }
+  | { status: "error"; message: string };
 const waitForStatusPaint = () =>
   new Promise<void>((resolve) => {
     requestAnimationFrame(() => {
@@ -73,7 +77,6 @@ export default function HomeScreen() {
   const [historyVisible, setHistoryVisible] = useState(false);
   const [selectedHistoryRecordId, setSelectedHistoryRecordId] = useState<string | null>(null);
   const [photoChoiceVisible, setPhotoChoiceVisible] = useState(false);
-  const [magicCameraVisible, setMagicCameraVisible] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [photoPickStatus, setPhotoPickStatus] = useState("正在打开...");
@@ -84,7 +87,6 @@ export default function HomeScreen() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerDuration, setTimerDuration] = useState<number | null>(null);
   const depth = useRef(new Animated.Value(0)).current;
-  const customCameraEnabled = Platform.OS === "web" || process.env.EXPO_PUBLIC_ENABLE_CUSTOM_CAMERA === "true";
 
   const setDepth = (active: boolean) => {
     Animated.timing(depth, {
@@ -165,7 +167,7 @@ export default function HomeScreen() {
     setPhotoChoiceVisible(false);
     setPhotoError("");
     setIsPickingPhoto(false);
-    setDepth(timerRunning || recordSheetVisible || scannerVisible || magicCameraVisible);
+    setDepth(timerRunning || recordSheetVisible || scannerVisible);
   };
 
   const openPhotoChoice = () => {
@@ -173,23 +175,6 @@ export default function HomeScreen() {
     setIsPickingPhoto(false);
     setPhotoChoiceVisible(true);
     setDepth(true);
-  };
-
-  const openMagicCamera = () => {
-    if (isPickingPhoto) {
-      return;
-    }
-
-    setPhotoChoiceVisible(false);
-    setPhotoError("");
-    setIsPickingPhoto(false);
-    setMagicCameraVisible(true);
-    setDepth(true);
-  };
-
-  const closeMagicCamera = () => {
-    setMagicCameraVisible(false);
-    setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible);
   };
 
   const startAiFlow = async (photoUri: string) => {
@@ -251,7 +236,7 @@ export default function HomeScreen() {
     }
   };
 
-  const pickPhotoWithImagePicker = async (source: "camera" | "library"): Promise<MagicCameraOutcome> => {
+  const pickPhotoWithImagePicker = async (source: "camera" | "library"): Promise<PhotoPickerOutcome> => {
     try {
       const permission = source === "camera" && Platform.OS !== "web"
         ? await ImagePicker.requestCameraPermissionsAsync()
@@ -316,34 +301,9 @@ export default function HomeScreen() {
     }
   };
 
-  const finishMagicCamera = (outcome: MagicCameraOutcome) => {
-    setMagicCameraVisible(false);
-
-    if (outcome.status === "captured") {
-      void startAiFlow(outcome.uri);
-      return;
-    }
-
-    if (outcome.status === "error") {
-      setPhotoError(outcome.message);
-      setPhotoChoiceVisible(true);
-      setDepth(true);
-      return;
-    }
-
-    setDepth(timerRunning || recordSheetVisible || scannerVisible || photoChoiceVisible);
-  };
-
-  const openLibraryFromMagicCamera = () => {
-    setMagicCameraVisible(false);
-    setPhotoChoiceVisible(true);
-    setDepth(true);
-    void choosePhoto("library");
-  };
-
   const onTimerRunningChange = (running: boolean) => {
     setTimerRunning(running);
-    setDepth(running || recordSheetVisible || scannerVisible || photoChoiceVisible || magicCameraVisible);
+    setDepth(running || recordSheetVisible || scannerVisible || photoChoiceVisible);
   };
 
   const deleteTodayRecord = (recordId: string) => {
@@ -422,26 +382,18 @@ export default function HomeScreen() {
           </Card>
         </ScrollView>
       </Animated.View>
+      <MainTabBar activePath="/" />
 
       <PhotoAssistSheet
         error={photoError}
         hint={dailyCopy?.home.photoAssistHint}
         isPicking={isPickingPhoto}
         onClose={closePhotoChoice}
-        onPickCamera={customCameraEnabled ? openMagicCamera : () => void choosePhoto("camera")}
+        onPickCamera={() => void choosePhoto("camera")}
         onPickLibrary={() => void choosePhoto("library")}
         pickStatus={photoPickStatus}
         visible={photoChoiceVisible}
       />
-      {customCameraEnabled ? (
-        <MagicCameraOverlay
-          visible={magicCameraVisible}
-          onClose={closeMagicCamera}
-          onFallbackCamera={() => pickPhotoWithImagePicker("camera")}
-          onFinish={finishMagicCamera}
-          onOpenLibrary={openLibraryFromMagicCamera}
-        />
-      ) : null}
       <HistorySheet
         records={records}
         selectedRecordId={selectedHistoryRecordId}

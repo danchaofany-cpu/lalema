@@ -9,23 +9,26 @@ type FeedbackEntry = FeedbackRequest & {
 };
 
 const defaultFeedbackFile = "runtime/feedback.json";
+const defaultLatestVersion = "0.1.7";
+const defaultDownloadUrl = "https://expo.dev/artifacts/eas/4pm7DTXSmP9nJVks7fYM7X.apk";
 
 @Injectable()
 export class AppService {
   getVersion(currentVersion = "0.1.0"): AppVersionResponse {
-    const latestVersion = process.env.APP_LATEST_VERSION ?? "0.1.0";
+    const latestVersion = process.env.APP_LATEST_VERSION ?? defaultLatestVersion;
     const minSupportedVersion = process.env.APP_MIN_SUPPORTED_VERSION ?? "0.1.0";
     const notes = parseNotes(process.env.APP_UPDATE_NOTES);
+    const updateAvailable = compareVersions(latestVersion, currentVersion) > 0;
 
     return {
       currentVersion,
       latestVersion,
       minSupportedVersion,
-      updateAvailable: compareVersions(latestVersion, currentVersion) > 0,
+      updateAvailable,
       forceUpdate: compareVersions(minSupportedVersion, currentVersion) > 0 || process.env.APP_FORCE_UPDATE === "true",
-      title: process.env.APP_UPDATE_TITLE ?? "当前已是最新版本",
+      title: process.env.APP_UPDATE_TITLE ?? (updateAvailable ? "发现新版本" : "当前已是最新版本"),
       notes: notes.length > 0 ? notes : ["优化记录体验和稳定性"],
-      downloadUrl: process.env.APP_DOWNLOAD_URL || null,
+      downloadUrl: process.env.APP_DOWNLOAD_URL || defaultDownloadUrl,
       checkedAt: new Date().toISOString(),
     };
   }

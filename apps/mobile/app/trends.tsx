@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { fetchDailyCopy, fetchRecentAdvice } from "../src/api/aiClient";
 import { BottomSheetModal } from "../src/components/BottomSheetModal";
+import { MainTabBar } from "../src/components/MainTabBar";
 import { Card } from "../src/components/ui";
 import { useRecordsStore } from "../src/store/recordsStore";
 import { colors, radii, spacing } from "../src/theme";
@@ -378,6 +379,7 @@ export default function TrendsScreen() {
           </View>
         </ScrollView>
       </View>
+      <MainTabBar activePath="/trends" />
       <TrendRangeSheet
         onClose={() => setCalendarVisible(false)}
         onSelect={(range) => {

@@ -1,11 +1,9 @@
-import { Bot, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Salad, ShieldCheck, Sparkles, TextSearch } from "lucide-react-native";
+import { Bot, ChevronDown, ChevronRight, Circle, ClipboardCheck, Salad, ShieldCheck, TextSearch } from "lucide-react-native";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Card } from "../src/components/ui";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SecondaryPage, SecondaryLeadCard } from "../src/components/SecondaryPage";
 import { colors, radii, spacing } from "../src/theme";
-
-const knowledgeMascot = require("../assets/mascot/knowledge.png");
 
 const items = [
   {
@@ -42,33 +40,8 @@ export default function KnowledgeScreen() {
   const [expandedTitle, setExpandedTitle] = useState(items[0].title);
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} style={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.hero}>
-        <Pressable accessibilityLabel="返回我的" accessibilityRole="button" hitSlop={10} onPress={() => router.replace("/profile")} style={styles.backButton}>
-          <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
-        </Pressable>
-        <View>
-          <Text style={styles.title}>知识</Text>
-          <Text style={styles.subtitle}>用简单语言理解身体信号</Text>
-        </View>
-        <View style={styles.sparkle}>
-          <Sparkles color={colors.warning} size={22} strokeWidth={2.6} />
-        </View>
-        <View style={styles.mascotFrame}>
-          <Image source={knowledgeMascot} style={styles.mascot} />
-        </View>
-        <View style={styles.bgShape} />
-      </View>
-
-      <Card style={styles.leadCard}>
-        <View style={styles.leadIcon}>
-          <ShieldCheck color={colors.primary} size={50} strokeWidth={2.3} />
-        </View>
-        <View style={styles.leadCopy}>
-          <Text style={styles.leadTitle}>轻量观察，不做诊断</Text>
-          <Text style={styles.leadBody}>拉了吗帮助你把零散感受变成可回看的记录，发现规律比一次判断更重要。</Text>
-        </View>
-      </Card>
+    <SecondaryPage title="知识" subtitle="用简单语言理解身体信号" backHref="/profile">
+      <SecondaryLeadCard Icon={ShieldCheck} title="轻量观察，不做诊断" body="把零散感受变成可回看的记录，发现规律比一次判断更重要。" />
 
       {items.map((item) => {
         const expanded = expandedTitle === item.title;
@@ -100,104 +73,11 @@ export default function KnowledgeScreen() {
           <Text style={styles.learnText}>了解更多</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </SecondaryPage>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    backgroundColor: colors.background,
-    flex: 1,
-  },
-  screen: {
-    gap: spacing.lg,
-    paddingBottom: 120,
-    paddingHorizontal: 16,
-    paddingTop: 58,
-  },
-  hero: {
-    minHeight: 246,
-    paddingTop: 52,
-  },
-  backButton: {
-    alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderRadius: 22,
-    height: 44,
-    justifyContent: "center",
-    left: 0,
-    position: "absolute",
-    top: 0,
-    width: 44,
-  },
-  title: {
-    color: colors.primary,
-    fontSize: 40,
-    fontWeight: "900",
-    letterSpacing: 0,
-  },
-  subtitle: {
-    color: colors.muted,
-    fontSize: 17,
-    lineHeight: 26,
-    marginTop: spacing.md,
-  },
-  sparkle: {
-    left: 238,
-    position: "absolute",
-    top: 82,
-  },
-  mascotFrame: {
-    height: 122,
-    position: "absolute",
-    right: 0,
-    top: 52,
-    width: 122,
-  },
-  mascot: {
-    height: "100%",
-    resizeMode: "contain",
-    width: "100%",
-  },
-  bgShape: {
-    backgroundColor: colors.primaryMuted,
-    borderRadius: 92,
-    bottom: 0,
-    height: 160,
-    opacity: 0.85,
-    position: "absolute",
-    right: -48,
-    width: 210,
-    zIndex: -1,
-  },
-  leadCard: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.lg,
-    marginTop: -26,
-  },
-  leadIcon: {
-    alignItems: "center",
-    backgroundColor: colors.primaryMuted,
-    borderRadius: 24,
-    height: 72,
-    justifyContent: "center",
-    width: 72,
-  },
-  leadCopy: {
-    flex: 1,
-  },
-  leadTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  leadBody: {
-    color: colors.muted,
-    fontSize: 15,
-    lineHeight: 24,
-    marginTop: spacing.sm,
-  },
   itemCard: {
     alignItems: "center",
     backgroundColor: colors.surface,

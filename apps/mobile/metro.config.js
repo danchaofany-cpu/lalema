@@ -8,5 +8,6 @@ const config = getDefaultConfig(projectRoot);
 
 config.watchFolders = [workspaceRoot];
 config.resolver.nodeModulesPaths = [path.resolve(projectRoot, "node_modules"), path.resolve(workspaceRoot, "node_modules")];
+config.resolver.assetExts = Array.from(new Set([...config.resolver.assetExts, "wasm"]));
 
 module.exports = config;

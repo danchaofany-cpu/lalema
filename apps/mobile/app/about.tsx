@@ -1,5 +1,6 @@
 import { UserRound } from "lucide-react-native";
 import { InfoPage } from "../src/components/InfoPage";
+import { appDisplayVersion } from "../src/config/appVersion";
 
 export default function AboutScreen() {
   return (
@@ -7,6 +8,7 @@ export default function AboutScreen() {
       title="关于拉了吗"
       subtitle="轻量记录身体信号"
       Icon={UserRound}
+      backHref="/knowledge"
       items={[
         {
           title: "产品定位",
@@ -25,7 +27,7 @@ export default function AboutScreen() {
           body: "本产品不做疾病诊断。它更像一个温和的观察工具，帮助你发现变化，并在需要时更清楚地描述自己的情况。",
         },
       ]}
-      footer="版本 0.1.0。感谢你认真记录自己的身体变化。"
+      footer={`版本 ${appDisplayVersion}。感谢你认真记录自己的身体变化。`}
     />
   );
 }

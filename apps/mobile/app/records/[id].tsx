@@ -1,11 +1,11 @@
 import type { BristolType, HabitTag, StoolTendency } from "@lalema/shared";
 import { BRISTOL_TYPES } from "@lalema/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Check, ChevronLeft, Trash2 } from "lucide-react-native";
+import { Check, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { PrivatePhotoReveal } from "../../src/components/PrivatePhotoReveal";
-import { Screen } from "../../src/components/Screen";
+import { SecondaryPage } from "../../src/components/SecondaryPage";
 import { useRecordsStore } from "../../src/store/recordsStore";
 import { colors, radii, spacing } from "../../src/theme";
 
@@ -38,15 +38,11 @@ export default function RecordDetailScreen() {
 
   if (!id || !record || record.deletedAt !== null) {
     return (
-      <Screen>
-        <View style={styles.header}>
-          <Text style={styles.title}>记录不存在</Text>
-          <Text style={styles.subtitle}>这条记录可能已经被删除。</Text>
-        </View>
+      <SecondaryPage title="记录不存在" subtitle="这条记录可能已经被删除。" onBack={goBack}>
         <Pressable onPress={goBack} style={styles.saveButton}>
           <Text style={styles.saveText}>返回</Text>
         </Pressable>
-      </Screen>
+      </SecondaryPage>
     );
   }
 
@@ -89,16 +85,7 @@ export default function RecordDetailScreen() {
   };
 
   return (
-    <Screen>
-      <View style={styles.headerRow}>
-        <Pressable accessibilityLabel="返回上一页" accessibilityRole="button" hitSlop={10} onPress={goBack} style={styles.backButton}>
-          <ChevronLeft color={colors.text} size={25} strokeWidth={2.5} />
-        </Pressable>
-        <View style={styles.headerCopy}>
-          <Text style={styles.title}>记录详情</Text>
-          <Text style={styles.subtitle}>{new Date(record.recordedAt).toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })}</Text>
-        </View>
-      </View>
+    <SecondaryPage title="记录详情" subtitle={new Date(record.recordedAt).toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} onBack={goBack}>
 
       {record.inputType === "photo" && record.photoLocalUri ? (
         <View style={styles.card}>
@@ -191,37 +178,11 @@ export default function RecordDetailScreen() {
         <Trash2 color={colors.danger} size={20} strokeWidth={2.5} />
         <Text style={styles.deleteText}>删除记录</Text>
       </Pressable>
-    </Screen>
+    </SecondaryPage>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    gap: spacing.xs,
-  },
-  headerRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    minHeight: 56,
-  },
-  backButton: {
-    alignItems: "center",
-    backgroundColor: colors.surfacePure,
-    borderRadius: 18,
-    height: 38,
-    justifyContent: "center",
-    width: 38,
-  },
-  headerCopy: {
-    flex: 1,
-    marginLeft: spacing.md,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: "800",
-    letterSpacing: 0,
-  },
   subtitle: {
     color: colors.muted,
     fontSize: 13,
